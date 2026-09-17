@@ -1,0 +1,4 @@
+name,path
+cell_qc,report/cell_qc/multiqc_data
+temposeq_a,report/temposeq_a_temposeq_qc_mqc.tsv
+multiome_a,report/multiome_a/summary.csv

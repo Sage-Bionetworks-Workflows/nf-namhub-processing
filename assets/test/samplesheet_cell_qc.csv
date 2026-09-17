@@ -1,0 +1,3 @@
+sample,assay,matrix,fragments
+scrna_a,scrnaseq,cell_qc/scrna_a/filtered_feature_bc_matrix,
+multiome_a,multiome,cell_qc/multiome_a/filtered_feature_bc_matrix,cell_qc/multiome_a/atac_fragments.tsv.gz

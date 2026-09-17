@@ -1,0 +1,21 @@
+# This repository's temposeq entry: TempO-Seq reads to per-probe and per-gene counts, with EPA's
+# per-sample QC flag reported and not enforced (thresholds/epa-httr.yml, the default).
+#
+#   pipeline: this repository
+#   revision: main
+#   profile:  sage
+#
+# `input` and `outdir` are not here: the launcher supplies them (the `namhub_processing_temposeq` entry
+# in orca-recipes/namhub_processing_configs.yaml, after SYNSTAGE has staged samplesheets/temposeq.csv).
+
+entry: temposeq
+
+# GSE105050's BioSpyder manifest, the House et al. 2017 panel. A center's own manifest goes here
+# when one is supplied.
+probe_manifest: https://ftp.ncbi.nlm.nih.gov/geo/series/GSE105nnn/GSE105050/suppl/GSE105050_Human_Tox_Panel_TempO-Seq_Probe_manifest.csv.gz
+
+# Reads are cut to the probe length.
+read_len: 50
+
+# samtools MAPQ floor. 60 is httrpl's default: only alignments hisat2 calls unique are counted.
+mapq: 60

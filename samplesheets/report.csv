@@ -1,0 +1,9 @@
+name,path
+rnaseq,s3://complementaire-project-tower-bucket/outputs/rnaseq_GRCh38/multiqc/star_salmon/multiqc_report_data
+atacseq,s3://complementaire-project-tower-bucket/outputs/atacseq_GRCh38/multiqc/narrow_peak/multiqc_data
+scrnaseq,s3://complementaire-project-tower-bucket/outputs/scrnaseq_GRCh38/multiqc/multiqc_data
+multiome,s3://complementaire-project-tower-bucket/outputs/multiome_GRCh38/multiqc/multiqc_data
+E59_DF_arc_summary,s3://complementaire-project-tower-bucket/outputs/multiome_GRCh38/cellrangerarc/count/E59_DF/outs/summary.csv
+E59_EP_cell_qc,s3://complementaire-project-tower-bucket/outputs/cell_qc/cell_qc/E59_EP_cell_qc_mqc.tsv
+E59_DF_cell_qc,s3://complementaire-project-tower-bucket/outputs/cell_qc/cell_qc/E59_DF_cell_qc_mqc.tsv
+temposeq,s3://complementaire-project-tower-bucket/outputs/temposeq/temposeq

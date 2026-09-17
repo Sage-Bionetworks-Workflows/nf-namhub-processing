@@ -1,0 +1,67 @@
+# One report across every assay, built by this pipeline's report entry.
+#
+# Each nf-core run writes its own MultiQC report. The report entry runs MultiQC again over the
+# pieces its samplesheet names, so a submission's bulk RNA, bulk ATAC, scRNA-seq, Multiome and
+# TempO-Seq results are read side by side. The cross-assay report is a configuration, not a system.
+#
+# An earlier run enters through its multiqc_data/multiqc.parquet, which MultiQC writes from 1.29 on.
+# Three things enter as custom content:
+#
+#   cell_qc         cell_qc.R writes <sample>_cell_qc_mqc.tsv with its own config header, so it
+#                   needs nothing here beyond its place in the running order.
+#   temposeq_qc     temposeq_qc.R writes <sample>_temposeq_qc_mqc.tsv the same way. MultiQC's
+#                   hisat2 and fastp modules read the temposeq entry's logs as they are.
+#   cellranger_arc_summary
+#                   Cell Ranger ARC's summary.csv, the table the lab published. MultiQC's own
+#                   cellranger_arc module reads web_summary.html and owns that key, so this
+#                   section has its own. summary.csv is one wide row per library with the sample
+#                   ID first, which is what a custom-content table wants, so it needs no script.
+
+title: "Sequencing QC across assays"
+subtitle: "Proof of concept on public human data"
+intro_text: >
+  Every section below comes from a pipeline nf-core or Sage already runs, except two threshold
+  tables: the per-cell one, which applies the submitting lab's own cutoffs, and the TempO-Seq one,
+  which applies EPA's. Which steps of the centers' recipes each section reproduces, approximates
+  or leaves out is recorded in the project's coverage table.
+
+# Thresholds first: they are the judgement. Everything after them is the evidence.
+# MultiQC sorts sections by descending order value.
+report_section_order:
+  cell_qc:
+    order: 1000
+  temposeq_qc:
+    order: 995
+  cellranger_arc_summary:
+    order: 990
+
+custom_data:
+  cellranger_arc_summary:
+    id: "cellranger_arc_summary"
+    section_name: "Cell Ranger ARC summary"
+    description: >
+      The web-summary metrics for each Multiome library, read straight from summary.csv. This is
+      the table the lab itself published as a supplement, and the one worth asking a submitting
+      lab to attach for any 10x run.
+    plot_type: "table"
+    file_format: "csv"
+    pconfig:
+      id: "cellranger_arc_table"
+      namespace: "Cell Ranger ARC"
+
+sp:
+  cellranger_arc_summary:
+    fn: "summary.csv"
+
+# Sample names arrive with pipeline-specific suffixes; strip the ones that would otherwise split
+# one sample across several rows.
+extra_fn_clean_exts:
+  - "_cell_qc"
+  - "_temposeq_qc"
+  - ".mLb.clN"
+  - ".mRp.clN"
+  - "_S1_L001"
+  - "_S1_L002"
+
+# MultiQC's own software-versions section records what ran. The threshold tables carry assay,
+# cells in and cells out, so there is no separate metadata table to build.

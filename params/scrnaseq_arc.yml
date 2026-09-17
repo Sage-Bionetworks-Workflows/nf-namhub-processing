@@ -1,0 +1,17 @@
+# nf-core/scrnaseq, 10x Multiome through Cell Ranger ARC.
+#
+#   pipeline: nf-core/scrnaseq
+#   revision: 4.2.0
+#   profile:  sage
+#
+# The samplesheet has a different shape from the GEX one, and the FASTQ names in Synapse have to
+# follow 10x's convention; see samplesheets/scrnaseq_arc.csv and README.md.
+#
+# `input` and `outdir` are not here: the launcher supplies them (README.md, and the
+# `namhub_processing_multiome` entry in orca-recipes/namhub_processing_configs.yaml).
+
+aligner: cellrangerarc
+
+# The ARC reference goes through the same cellranger_index parameter. Uploaded once to the
+# workspace bucket; README.md says where it comes from.
+cellranger_index: s3://complementaire-project-tower-bucket/reference/10x_references/refdata-cellranger-arc-GRCh38-2020-A-2.0.0

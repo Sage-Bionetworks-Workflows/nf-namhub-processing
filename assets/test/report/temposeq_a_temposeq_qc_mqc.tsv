@@ -1,0 +1,42 @@
+# id: 'temposeq_qc'
+# section_name: 'TempO-Seq QC against EPA defaults'
+# description: 'EPA CompTox-httrpl per-sample metrics and QC flag, against epa-httr.yml. The flag is the first threshold missed, in httrpl priority order, and is reported, not enforced. min_n_sig80 and min_n_cov5 are scaled from the 21111-probe panel EPA set them on to this panel; the applied values are in the last two columns.'
+# plot_type: 'table'
+# pconfig:
+#     id: 'temposeq_qc_table'
+#     namespace: 'TempO-Seq QC'
+# headers:
+#     n_reads:
+#         description: 'Reads into the aligner'
+#         format: '{:,.0f}'
+#     n_reads_mapd:
+#         description: 'Alignments counted to a probe, after the MAPQ floor'
+#         format: '{:,.0f}'
+#     mapd_frac:
+#         description: 'n_reads_mapd / n_reads; flag LOW_MAPD_FRAC below min_mapd_frac'
+#         format: '{:,.3f}'
+#     n_cov5:
+#         description: 'Probes with 5 or more reads; flag LOW_NCOV5'
+#         format: '{:,.0f}'
+#     n_sig80:
+#         description: 'Fewest probes carrying 80% of mapped reads; flag LOW_NSIG80'
+#         format: '{:,.0f}'
+#     top10_prop:
+#         description: 'Share of mapped reads in the top 10 probes; HIGH_TOP10 is off by default'
+#         format: '{:,.3f}'
+#     gini_coef:
+#         description: 'Gini coefficient of counts across the whole panel; flag HIGH_GINI'
+#         format: '{:,.3f}'
+#     qc_flag:
+#         description: 'First threshold missed, or OK. Reported, not enforced'
+#     panel_probes:
+#         description: 'Probes in the reference'
+#         format: '{:,.0f}'
+#     min_n_sig80_applied:
+#         description: 'min_n_sig80 scaled to this panel'
+#         format: '{:,.0f}'
+#     min_n_cov5_applied:
+#         description: 'min_n_cov5 scaled to this panel'
+#         format: '{:,.0f}'
+Sample	n_reads	n_reads_mapd	mapd_frac	n_cov5	n_sig80	top10_prop	gini_coef	qc_flag	panel_probes	min_n_sig80_applied	min_n_cov5_applied
+temposeq_a	80	80	1	8	6	1	0.1063	LOW_READS	8	0	2

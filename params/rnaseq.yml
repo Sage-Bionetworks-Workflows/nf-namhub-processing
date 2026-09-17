@@ -1,0 +1,31 @@
+# nf-core/rnaseq, the STAR+Salmon route.
+#
+#   pipeline: nf-core/rnaseq
+#   revision: 3.26.0
+#   profile:  sage
+#
+# The route Sage runs (`ntap_add5_rnaseq` in orca-recipes) and the one the lab's timecourse batch
+# ran: STAR to a genome BAM, Salmon to quantify against the transcriptome BAM. Its `quant.sf` is
+# what validation.md compares against the lab's deposits.
+#
+# `input` and `outdir` are not here: the launcher supplies them (README.md, and the
+# `namhub_processing_rnaseq` entry in orca-recipes/namhub_processing_configs.yaml).
+
+aligner: star_salmon
+
+# The lab's Salmon flags, verbatim from the GSE195688 data_processing field. None of the three
+# is an nf-core default, which is the whole reason this line exists: --gcBias and
+# --validateMappings change the estimates, and --numBootstraps 100 is what makes the
+# inferential replicates the lab's downstream steps could have used.
+extra_salmon_quant_args: '--gcBias --validateMappings --numBootstraps 100'
+
+# The same reference files the live ntap_add5_rnaseq entry uses, on Sage's igenomes mirror.
+fasta: s3://sage-igenomes/igenomes/Homo_sapiens/NCBI/GRCh38/Sequence/WholeGenomeFasta/genome.fa
+gtf: s3://sage-igenomes/igenomes/Homo_sapiens/NCBI/GRCh38/Annotation/Genes/genes.gtf
+gene_bed: s3://sage-igenomes/igenomes/Homo_sapiens/NCBI/GRCh38/Annotation/Genes/genes.bed
+star_index: s3://sage-igenomes/igenomes/Homo_sapiens/NCBI/GRCh38/Sequence/STARIndex/
+
+# CHECK: the live entry sets gencode: true against this NCBI GTF, and this file copies that. The
+# NCBI GTF has no GENCODE gene_type attributes, so confirm with the workflows team whether the
+# flag is intended before relying on the biotype QC.
+gencode: true

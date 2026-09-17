@@ -1,0 +1,20 @@
+# Nextflow run state and outputs
+work/
+results/
+.nextflow/
+.nextflow.log*
+*.nextflow.log*
+timeline*.html
+trace*.txt
+
+# R
+.Rhistory
+.RData
+
+.DS_Store
+
+# Editor/vault config
+.obsidian/
+
+# Internal working notes, kept outside the repository
+notes/

@@ -1,0 +1,4 @@
+sample,fastq_1
+temposeq_a,temposeq/lane1/temposeq_a.fastq.gz
+temposeq_a,temposeq/lane2/temposeq_a.fastq.gz
+temposeq_b,temposeq/lane1/temposeq_b.fastq.gz

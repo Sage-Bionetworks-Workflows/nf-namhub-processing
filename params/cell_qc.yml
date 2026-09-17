@@ -1,0 +1,16 @@
+# This repository's cell_qc entry: cells in Cell Ranger and Cell Ranger ARC filtered matrices
+# counted against the lab's per-cell thresholds (thresholds/jachim-2026.yml, the default).
+#
+#   pipeline: this repository
+#   revision: main
+#   profile:  sage
+#
+# `input` and `outdir` are not here: the launcher supplies them. The samplesheet,
+# samplesheets/cell_qc.csv, points at earlier runs' outputs on the workspace bucket, so this entry
+# is launched by hand after those runs finish.
+
+entry: cell_qc
+
+# Places transcription start sites for TSS enrichment on the multiome rows: the GTF inside the ARC
+# reference those rows were counted against. CHECK the file name once the reference is uploaded.
+gtf: s3://complementaire-project-tower-bucket/reference/10x_references/refdata-cellranger-arc-GRCh38-2020-A-2.0.0/genes/genes.gtf.gz

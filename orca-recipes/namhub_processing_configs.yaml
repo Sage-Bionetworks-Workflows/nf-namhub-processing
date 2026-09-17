@@ -1,0 +1,164 @@
+# DAG-factory entries for this repository's runs, in the shape of orca-recipes'
+# dags/bdf_poc_configs.yaml. Not merged anywhere: this is what a pull request to orca-recipes
+# adds, once each pipeline has been launched by hand on Seqera (README.md).
+#
+# Each entry becomes one Airflow DAG: fetch the samplesheet from Synapse, nf-synapse synstage,
+# the pipeline under -profile sage, nf-synapse synindex, provenance. The factory adds `input` and
+# `outdir` to `params` itself, so neither appears here.
+#
+# Every syn00000000 is a placeholder: the samplesheet's Synapse ID once it is uploaded, and the
+# Synapse folder synindex writes into. tower_conn_id is the Airflow connection to the
+# complementaire-project workspace, which the orca-recipes maintainers create; no connection by
+# that name exists in orca-recipes yet.
+#
+# Science params mirror params/*.yml. When they change, change both.
+#
+# cell_qc, report and scdownstream have no entry: their samplesheets point at earlier runs'
+# outputs on the workspace bucket rather than at Synapse, so they are launched by hand.
+
+namhub_processing_rnaseq:
+  synapse_conn_id: SYNAPSE_ORCA_SERVICE_ACCOUNT_CONN
+  tower_conn_id: COMPLEMENTAIRE_PROJECT_TOWER_CONN
+  aws_conn_id: AWS_TOWER_PROD_S3_CONN
+  tower_spot_compute_env_type: spot
+  tower_ondemand_compute_env_type: ondemand
+  samplesheet_id: syn00000000                          # samplesheets/rnaseq.csv, uploaded
+  samplesheet_name: rnaseq.csv
+  output_folder_id: syn00000000                        # Synapse folder synindex writes into
+  bucket_name: complementaire-project-tower-bucket
+  staging_key: samplesheets/namhub-processing/rnaseq/
+  output_prefix: rnaseq_GRCh38
+  pipeline: nf-core/rnaseq
+  revision: "3.26.0"
+  nxf_ver: "25.10.4"                                   # rnaseq 3.26.0 needs >= 25.04.3
+  run_number: 1
+  use_record_set: false
+  curation_task_id: ""
+  record_set_id: ""
+  provenance:
+    file_name: quant.sf
+  params:
+    aligner: star_salmon
+    extra_salmon_quant_args: "--gcBias --validateMappings --numBootstraps 100"
+    gencode: true                                      # CHECK: see params/rnaseq.yml
+    fasta: s3://sage-igenomes/igenomes/Homo_sapiens/NCBI/GRCh38/Sequence/WholeGenomeFasta/genome.fa
+    gtf: s3://sage-igenomes/igenomes/Homo_sapiens/NCBI/GRCh38/Annotation/Genes/genes.gtf
+    gene_bed: s3://sage-igenomes/igenomes/Homo_sapiens/NCBI/GRCh38/Annotation/Genes/genes.bed
+    star_index: s3://sage-igenomes/igenomes/Homo_sapiens/NCBI/GRCh38/Sequence/STARIndex/
+
+namhub_processing_atacseq:
+  synapse_conn_id: SYNAPSE_ORCA_SERVICE_ACCOUNT_CONN
+  tower_conn_id: COMPLEMENTAIRE_PROJECT_TOWER_CONN
+  aws_conn_id: AWS_TOWER_PROD_S3_CONN
+  tower_spot_compute_env_type: spot
+  tower_ondemand_compute_env_type: ondemand
+  samplesheet_id: syn00000000                          # samplesheets/atacseq.csv
+  samplesheet_name: atacseq.csv
+  output_folder_id: syn00000000
+  bucket_name: complementaire-project-tower-bucket
+  staging_key: samplesheets/namhub-processing/atacseq/
+  output_prefix: atacseq_GRCh38
+  pipeline: nf-core/atacseq
+  revision: "2.1.2"
+  nxf_ver: "23.10.1"                                   # atacseq 2.1.2 needs >= 23.04.0. CHECK on the manual launch
+  run_number: 1
+  use_record_set: false
+  curation_task_id: ""
+  record_set_id: ""
+  # Per-library and merged-replicate peak files carry the sample name
+  # (BMP_REP1.mLb.clN_peaks.narrowPeak, BMP.mRp.clN_peaks.narrowPeak). The consensus set does not,
+  # so the factory cannot attach it to a sample. CHECK against the run's output layout.
+  provenance:
+    object_uri_contains: _peaks.narrowPeak
+  # Inline config text, not a path: the factory passes it to Seqera as config text.
+  # Same content as conf/macs2_nolambda.config.
+  nextflow_config: |
+    process {
+        withName: '.*:MACS2_CALLPEAK' {
+            ext.args = '--keep-dup all --nomodel --nolambda'
+        }
+    }
+  params:
+    aligner: bowtie2
+    narrow_peak: true
+    genome: GRCh38
+    mito_name: chrM
+    macs_gsize: 2700000000
+
+namhub_processing_scrnaseq:
+  synapse_conn_id: SYNAPSE_ORCA_SERVICE_ACCOUNT_CONN
+  tower_conn_id: COMPLEMENTAIRE_PROJECT_TOWER_CONN
+  aws_conn_id: AWS_TOWER_PROD_S3_CONN
+  tower_spot_compute_env_type: spot
+  tower_ondemand_compute_env_type: ondemand
+  samplesheet_id: syn00000000                          # samplesheets/scrnaseq.csv
+  samplesheet_name: scrnaseq.csv
+  output_folder_id: syn00000000
+  bucket_name: complementaire-project-tower-bucket
+  staging_key: samplesheets/namhub-processing/scrnaseq/
+  output_prefix: scrnaseq_GRCh38
+  pipeline: nf-core/scrnaseq
+  revision: "4.2.0"
+  nxf_ver: "25.10.4"                                   # scrnaseq 4.2.0 needs >= 25.10.4
+  run_number: 1
+  use_record_set: false
+  curation_task_id: ""
+  record_set_id: ""
+  provenance:
+    object_uri_contains: _filtered.h5                  # CellBender output, as in ntap_add5_scrnaseq
+  params:
+    aligner: cellranger
+    protocol: "10XV3"
+    genome: "GRCh38"
+    cellranger_index: s3://complementaire-project-tower-bucket/reference/10x_references/refdata-gex-GRCh38-2020-A
+    skip_cellbender: false
+
+namhub_processing_multiome:
+  synapse_conn_id: SYNAPSE_ORCA_SERVICE_ACCOUNT_CONN
+  tower_conn_id: COMPLEMENTAIRE_PROJECT_TOWER_CONN
+  aws_conn_id: AWS_TOWER_PROD_S3_CONN
+  tower_spot_compute_env_type: spot
+  tower_ondemand_compute_env_type: ondemand
+  samplesheet_id: syn00000000                          # samplesheets/scrnaseq_arc.csv
+  samplesheet_name: scrnaseq_arc.csv
+  output_folder_id: syn00000000
+  bucket_name: complementaire-project-tower-bucket
+  staging_key: samplesheets/namhub-processing/multiome/
+  output_prefix: multiome_GRCh38
+  pipeline: nf-core/scrnaseq
+  revision: "4.2.0"
+  nxf_ver: "25.10.4"
+  run_number: 1
+  use_record_set: false
+  curation_task_id: ""
+  record_set_id: ""
+  # Written to cellrangerarc/count/<sample>/outs/. The factory reads only fastq_1 and fastq_2
+  # for provenance, so the ATAC barcode reads are not recorded as used.
+  provenance:
+    object_uri_contains: atac_fragments.tsv.gz
+  params:
+    aligner: cellrangerarc
+    cellranger_index: s3://complementaire-project-tower-bucket/reference/10x_references/refdata-cellranger-arc-GRCh38-2020-A-2.0.0
+
+namhub_processing_temposeq:
+  synapse_conn_id: SYNAPSE_ORCA_SERVICE_ACCOUNT_CONN
+  tower_conn_id: COMPLEMENTAIRE_PROJECT_TOWER_CONN
+  aws_conn_id: AWS_TOWER_PROD_S3_CONN
+  tower_spot_compute_env_type: spot
+  tower_ondemand_compute_env_type: ondemand
+  samplesheet_id: syn00000000                          # samplesheets/temposeq.csv
+  samplesheet_name: temposeq.csv
+  output_folder_id: syn00000000
+  bucket_name: complementaire-project-tower-bucket
+  staging_key: samplesheets/namhub-processing/temposeq/
+  output_prefix: temposeq
+  pipeline: Sage-Bionetworks-Workflows/nf-namhub-processing   # CHECK: the repository's final organization and name
+  revision: "main"                                     # CHECK: pin to a release tag once one exists
+  run_number: 1
+  use_record_set: false
+  curation_task_id: ""
+  record_set_id: ""
+  provenance:
+    object_uri_contains: gene_counts                   # CHECK against the run's output layout
+  params:
+    entry: temposeq

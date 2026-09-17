@@ -1,0 +1,161 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "title": "nf-namhub-processing pipeline parameters",
+    "description": "Per-cell QC against a lab's thresholds, TempO-Seq probe counts with EPA QC, and one MultiQC report across runs",
+    "type": "object",
+    "$defs": {
+        "input_output_options": {
+            "title": "Input/output options",
+            "type": "object",
+            "fa_icon": "fas fa-terminal",
+            "required": ["entry", "input", "outdir"],
+            "properties": {
+                "entry": {
+                    "type": "string",
+                    "enum": ["cell_qc", "temposeq", "report"],
+                    "description": "Which job to run.",
+                    "help_text": "cell_qc: samplesheet columns sample,assay,matrix,fragments. temposeq: sample,fastq_1, one row per lane. report: name,path.",
+                    "fa_icon": "fas fa-sign-in-alt"
+                },
+                "input": {
+                    "type": "string",
+                    "format": "file-path",
+                    "mimetype": "text/csv",
+                    "pattern": "^\\S+\\.csv$",
+                    "description": "CSV samplesheet with the columns the entry needs.",
+                    "help_text": "Relative paths inside the samplesheet resolve against the samplesheet's own directory.",
+                    "fa_icon": "fas fa-file-csv"
+                },
+                "outdir": {
+                    "type": "string",
+                    "format": "directory-path",
+                    "description": "Where results are published.",
+                    "fa_icon": "fas fa-folder-open"
+                }
+            }
+        },
+        "cell_qc_options": {
+            "title": "cell_qc options",
+            "type": "object",
+            "fa_icon": "fas fa-braille",
+            "properties": {
+                "gtf": {
+                    "type": "string",
+                    "format": "file-path",
+                    "pattern": "^\\S+\\.gtf(\\.gz)?$",
+                    "description": "GTF of the reference the multiome rows were counted against. Required when any row has fragments.",
+                    "fa_icon": "fas fa-code-branch"
+                },
+                "cell_thresholds": {
+                    "type": "string",
+                    "format": "file-path",
+                    "default": "${projectDir}/thresholds/jachim-2026.yml",
+                    "description": "Per-cell thresholds, flat key: value YAML.",
+                    "fa_icon": "fas fa-sliders-h"
+                }
+            }
+        },
+        "temposeq_options": {
+            "title": "temposeq options",
+            "type": "object",
+            "fa_icon": "fas fa-dna",
+            "properties": {
+                "probe_manifest": {
+                    "type": "string",
+                    "format": "file-path",
+                    "default": "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE105nnn/GSE105050/suppl/GSE105050_Human_Tox_Panel_TempO-Seq_Probe_manifest.csv.gz",
+                    "description": "BioSpyder probe manifest, CSV or CSV.gz with Probe_ID, Gene_Symbol and Probe_Sequence columns.",
+                    "fa_icon": "fas fa-list"
+                },
+                "temposeq_thresholds": {
+                    "type": "string",
+                    "format": "file-path",
+                    "default": "${projectDir}/thresholds/epa-httr.yml",
+                    "description": "EPA's per-sample QC thresholds and flag order, flat key: value YAML.",
+                    "fa_icon": "fas fa-sliders-h"
+                },
+                "read_len": {
+                    "type": "integer",
+                    "default": 50,
+                    "minimum": 1,
+                    "description": "Length reads are cut to; the probe length.",
+                    "fa_icon": "fas fa-cut"
+                },
+                "mapq": {
+                    "type": "integer",
+                    "default": 60,
+                    "minimum": 0,
+                    "description": "samtools MAPQ floor for counting an alignment.",
+                    "fa_icon": "fas fa-filter"
+                }
+            }
+        },
+        "report_options": {
+            "title": "report options",
+            "type": "object",
+            "fa_icon": "fas fa-chart-bar",
+            "properties": {
+                "multiqc_config": {
+                    "type": "string",
+                    "format": "file-path",
+                    "default": "${projectDir}/multiqc/multiqc_config.yml",
+                    "description": "MultiQC configuration for the cross-assay report.",
+                    "fa_icon": "fas fa-cog"
+                }
+            }
+        },
+        "institutional_config_options": {
+            "title": "Institutional config options",
+            "type": "object",
+            "fa_icon": "fas fa-university",
+            "description": "Parameters used to describe centralised config profiles from nf-core/configs.",
+            "properties": {
+                "custom_config_version": {
+                    "type": "string",
+                    "default": "master",
+                    "description": "Git commit id for nf-core/configs.",
+                    "hidden": true,
+                    "fa_icon": "fas fa-users-cog"
+                },
+                "custom_config_base": {
+                    "type": "string",
+                    "default": "https://raw.githubusercontent.com/nf-core/configs/master",
+                    "description": "Base directory for nf-core/configs.",
+                    "hidden": true,
+                    "fa_icon": "fas fa-users-cog"
+                },
+                "config_profile_name": {
+                    "type": "string",
+                    "description": "Institutional config name.",
+                    "hidden": true,
+                    "fa_icon": "fas fa-users-cog"
+                },
+                "config_profile_description": {
+                    "type": "string",
+                    "description": "Institutional config description.",
+                    "hidden": true,
+                    "fa_icon": "fas fa-users-cog"
+                },
+                "config_profile_contact": {
+                    "type": "string",
+                    "description": "Institutional config contact information.",
+                    "hidden": true,
+                    "fa_icon": "fas fa-users-cog"
+                },
+                "config_profile_url": {
+                    "type": "string",
+                    "description": "Institutional config URL link.",
+                    "hidden": true,
+                    "fa_icon": "fas fa-users-cog"
+                }
+            }
+        }
+    },
+    "allOf": [
+        { "$ref": "#/$defs/input_output_options" },
+        { "$ref": "#/$defs/cell_qc_options" },
+        { "$ref": "#/$defs/temposeq_options" },
+        { "$ref": "#/$defs/report_options" },
+        { "$ref": "#/$defs/institutional_config_options" }
+    ]
+}

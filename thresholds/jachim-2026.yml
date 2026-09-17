@@ -1,0 +1,11 @@
+# Per-nucleus filters from Jachim 2026 (Osteoarthritis and Cartilage), supplementary methods.
+# Applied after Cell Ranger ARC 2.0.0 on GRCh38, in Seurat 5.0.1 and Signac 1.10.
+# A nucleus is kept when every one of these holds. bin/cell_qc.R reads this file and nothing else.
+#
+# The RNA three apply to any 10x gene-expression library; the ATAC two need a fragments file.
+
+min_genes: 1000                  # unique genes per nucleus, keep when >
+min_log10_genes_per_umi: 0.7     # log10(genes) / log10(UMIs), keep when >
+max_pct_mito: 20                 # mitochondrial percent of UMIs, keep when <
+max_nucleosome_signal: 2         # Signac NucleosomeSignal, keep when <
+min_tss_enrichment: 1            # Signac TSSEnrichment, keep when >

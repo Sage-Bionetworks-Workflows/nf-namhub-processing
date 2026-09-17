@@ -1,0 +1,14 @@
+# This repository's report entry: one MultiQC report across the assays, from earlier runs'
+# multiqc_data, the _mqc.tsv tables this pipeline writes, and Cell Ranger ARC summary.csv files.
+# The configuration is multiqc/multiqc_config.yml, the default.
+#
+#   pipeline: this repository
+#   revision: main
+#   profile:  sage
+#
+# `input` and `outdir` are not here: the launcher supplies them. The samplesheet,
+# samplesheets/report.csv, points at earlier runs' outputs on the workspace bucket, so this entry is
+# launched by hand after those runs finish. An earlier run is read through the multiqc.parquet in
+# its multiqc_data, which MultiQC writes from 1.29 on.
+
+entry: report

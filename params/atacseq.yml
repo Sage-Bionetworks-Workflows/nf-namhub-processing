@@ -1,0 +1,34 @@
+# nf-core/atacseq, bulk human ATAC.
+#
+#   pipeline: nf-core/atacseq
+#   revision: 2.1.2
+#   profile:  sage
+#   config:   conf/macs2_nolambda.config, as Nextflow config text; see that file
+#
+# Two replicates of one treatment under one sample name, which is what makes the pipeline
+# produce a consensus peak set. That consensus set is this repository's stand-in for the lab's
+# IDR step; IDR itself is not covered.
+#
+# `input` and `outdir` are not here: the launcher supplies them (README.md, and the
+# `namhub_processing_atacseq` entry in orca-recipes/namhub_processing_configs.yaml).
+
+# The lab used Bowtie2 2.3.2. The pipeline defaults to BWA.
+aligner: bowtie2
+
+# The lab called narrow peaks (MACS2 with no --broad). The pipeline defaults to broad, so this
+# has to be set to follow the recipe.
+narrow_peak: true
+
+# The GRCh38 igenomes key, resolved under -profile sage's igenomes_base (s3://sage-igenomes/igenomes).
+# It supplies the fasta, GTF and Bowtie2 index, and the pipeline's bundled ENCODE v3 blacklist
+# (assets/blacklists/v3.0/hg38-blacklist.v3.bed). The lab applied no blacklist: this is a step
+# the pipeline adds.
+genome: GRCh38
+
+# The GRCh38 igenomes entry is UCSC-named.
+mito_name: chrM
+
+# MACS2's effective genome size. Written out in full because YAML 1.1, which Nextflow uses, reads
+# 2.7e9 as a string and the schema wants a number. Without it the genome key picks a value from a
+# table keyed on read_length.
+macs_gsize: 2700000000

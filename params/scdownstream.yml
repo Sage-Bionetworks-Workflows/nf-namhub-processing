@@ -1,0 +1,29 @@
+# nf-core/scdownstream, doublet annotation only. Optional, and nothing depends on it.
+#
+#   pipeline: nf-core/scdownstream
+#   revision: 9b46a2b66047781886d7b2f33dba63f586054872   (dev, 2026-08-13; no tagged release)
+#   profile:  sage
+#
+# plan.md's optional step: annotate doublets on the GSE267139 scRNA-seq library and add the count
+# to the threshold table as one more column. The lab did no doublet detection, so this is a step
+# a standardized pipeline would add, offered for a look rather than adopted. Its samplesheet,
+# samplesheets/scdownstream.csv, points at the Cell Ranger h5 the scrnaseq run wrote to the
+# workspace bucket, so it is launched by hand and has no DAG-factory entry.
+#
+# `input` and `outdir` are not here: the launcher supplies them (README.md).
+#
+# What is set here: ambient correction off, doublets scored but not removed, integration
+# skipped so the run stays small, and every absolute per-sample threshold in the samplesheet at
+# its no-op value. What is *not* set is scdownstream's own MAD-based QC, which is on by default
+# at this commit (`log1p_total_counts_nmads` 5, `log1p_n_genes_by_counts_nmads` 5,
+# `pct_counts_in_top_20_genes_nmads` 5, `pct_counts_mt_nmads` 3) and drops cells outside
+# median +/- n x MAD before doublets are scored. So this run does not leave the matrix untouched:
+# it applies the pipeline's default QC and then annotates. Setting those four samplesheet columns
+# to 0 would disable them, and is the thing to change if the doublet count has to be on the same
+# cells `cell_qc.R` counted. If it does not run at this commit, it stays recorded as not covered
+# and nothing else changes.
+
+ambient_correction: none
+doublet_detection: scdblfinder
+doublet_removal: false
+integration_methods: ''

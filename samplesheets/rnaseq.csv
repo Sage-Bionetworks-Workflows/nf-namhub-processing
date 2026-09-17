@@ -1,0 +1,5 @@
+sample,fastq_1,fastq_2,strandedness
+H9_T_44_rep1,syn://syn00000001,syn://syn00000002,auto
+H9_T_44_rep1,syn://syn00000003,syn://syn00000004,auto
+H9_T_44_rep1,syn://syn00000005,syn://syn00000006,auto
+H9_T_44_rep1,syn://syn00000007,syn://syn00000008,auto

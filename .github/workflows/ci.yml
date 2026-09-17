@@ -1,0 +1,33 @@
+# Stub-runs each entry on the test profile and runs the pre-commit hooks. It checks the wiring, not
+# the science: stub blocks only create empty files, so no container is pulled.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  stub:
+    name: stub run (${{ matrix.entry }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        entry: [cell_qc, temposeq, report]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: nf-core/setup-nextflow@893c28b667aedeba26e37f296d260ccc5bc4d914  # v3.0.1
+        with:
+          version: "25.10.4"
+      - name: Stub run
+        run: nextflow run main.nf -stub -profile test --entry ${{ matrix.entry }} --outdir results -ansi-log false
+
+  pre-commit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.12'
+      - uses: pre-commit/action@2c7b3805fd2a0fd8c1884dcaebf91fc102a13ecd  # v3.0.1

@@ -1,0 +1,54 @@
+# TempO-Seq per-sample QC thresholds, from EPA's CompTox-httrpl (httrlib/R/zzz.R defaults).
+#
+# httrpl is the maintained reference implementation of this assay and the descendant of the
+# House et al. 2017 pipeline both TAMU papers cite. Its countQCflag() checks these in the order
+# below and returns the first flag that fails, or "OK".
+#
+# TAMU publishes the first two of these six and nothing else: "uniquely mapped reads lower than
+# 50%" is min_mapd_frac, and their total-count floor is min_n_reads_mapd, which they have put at
+# three different values across three deposits. The step is an agency standard; the number is
+# local. Treat everything here as EPA's defaults, not as a target for any particular center, and
+# ask the submitting center before changing one.
+#
+# Nothing in this repository enforces these. bin/temposeq_qc.R computes the metrics, records
+# which threshold a sample would have failed, and lets every sample through.
+#
+# THESE DEFAULTS ARE PANEL-SPECIFIC, AND TWO OF THEM DO NOT FIT THE PANEL USED HERE.
+#
+# EPA calibrated them on the whole-transcriptome panel, humanWT_v1.2, which has 21,111 probes.
+# The panel bin/build_probe_ref.sh downloads by default is the Tox/S1500+ panel, 2,982 probes.
+# Counted as a share of the panel:
+#
+#   metric          EPA default   as % of WT (21,111)   as % of this panel (2,982)
+#   min_n_cov5      5000          24%                   168% -- unreachable
+#   min_n_sig80     1000           5%                    34%
+#
+# So on a 2,982-probe panel every sample fails LOW_NCOV5 no matter how good it is, and LOW_NSIG80
+# is roughly seven times stricter in relative terms than EPA intended. bin/temposeq_qc.R checks
+# each threshold against the panel size and says so rather than reporting a flag that is really
+# an arithmetic artifact.
+#
+# What it does about it: min_n_sig80 and min_n_cov5 are counts of probes, so bin/temposeq_qc.R
+# scales them by (probes in this panel) / reference_panel_size before applying them -- on the
+# 2,982-probe panel, 1000 becomes 141 and 5000 becomes 706. The values below stay EPA's, and the
+# report shows both. The other four are fractions or read counts and are applied as written.
+#
+# This is the clearest example in the repository of why the surveys record steps and tools rather
+# than values: the six metrics transfer between panels unchanged, and two of the six numbers do
+# not survive a change of panel at all. Scale them to the panel, or ask the center, before
+# treating any of them as a target.
+
+min_mapd_frac: 0.5           # mapped / total reads, flag LOW_MAPD_FRAC below
+min_n_reads_mapd: 300000     # mapped reads, flag LOW_READS below
+min_n_sig80: 1000            # probes carrying 80% of signal, flag LOW_NSIG80 below
+min_n_cov5: 5000             # probes at 5 or more reads, flag LOW_NCOV5 below
+max_top10_prop: 0.1          # share of reads in the top 10 probes, flag HIGH_TOP10 above (off by default; see qc_flags)
+max_gini_coef: 0.95          # Gini coefficient of the probe count distribution, flag HIGH_GINI above
+
+# The panel the two probe-count thresholds above were calibrated on: humanWT_v1.2.
+reference_panel_size: 21111
+
+# Flag priority, first match wins. This is httrpl's qc_flags default, which leaves HIGH_TOP10 out
+# ("default is to skip HIGH_TOP10 flag", zzz.R): max_top10_prop is defined and top10_prop is
+# computed and reported, but no sample is flagged on it unless HIGH_TOP10 is added here.
+qc_flags: LOW_MAPD_FRAC,LOW_READS,LOW_NSIG80,LOW_NCOV5,HIGH_GINI

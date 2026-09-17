@@ -1,0 +1,2 @@
+sample,filtered,min_genes,min_cells,min_counts_cell,min_counts_gene,max_mito_percentage
+E59_EP,s3://complementaire-project-tower-bucket/outputs/scrnaseq_GRCh38/cellranger/count/E59_EP/outs/filtered_feature_bc_matrix.h5,0,0,0,0,100

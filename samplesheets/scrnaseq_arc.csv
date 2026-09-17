@@ -1,0 +1,5 @@
+sample,fastq_1,fastq_2,fastq_barcode,sample_type
+E59_DF,syn://syn00000031,syn://syn00000032,,gex
+E59_DF,syn://syn00000033,syn://syn00000034,,gex
+E59_DF,syn://syn00000035,syn://syn00000036,syn://syn00000037,atac
+E59_DF,syn://syn00000038,syn://syn00000039,syn://syn00000040,atac

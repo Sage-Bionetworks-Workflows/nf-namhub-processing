@@ -1,0 +1,2 @@
+Sample ID,Genome,Pipeline version,Estimated number of cells,GEX Median genes per cell,ATAC Median high-quality fragments per cell,ATAC TSS enrichment score
+multiome_a,GRCh38-2020-A,cellranger-arc-2.0.0,3,250,1200,4.1

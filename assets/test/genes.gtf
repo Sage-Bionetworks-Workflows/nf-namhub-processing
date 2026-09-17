@@ -1,0 +1,3 @@
+chr1	TEST	gene	1200	3000	.	+	.	gene_id "ENSG00000075624"; gene_name "ACTB"; gene_type "protein_coding";
+chr1	TEST	transcript	1200	3000	.	+	.	gene_id "ENSG00000075624"; transcript_id "ENST1";
+chr1	TEST	gene	4000	5400	.	-	.	gene_id "ENSG00000111640"; gene_name "GAPDH"; gene_type "protein_coding";
