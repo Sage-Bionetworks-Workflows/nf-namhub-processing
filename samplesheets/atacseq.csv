@@ -1,3 +1,3 @@
 sample,fastq_1,fastq_2,replicate
-BMP,syn://syn00000011,syn://syn00000012,1
-BMP,syn://syn00000013,syn://syn00000014,2
+BMP,s3://complementaire-project-tower-bucket/outputs/sra2fastq_gse195688/fastq/SRR17818474_1.fastq.gz,s3://complementaire-project-tower-bucket/outputs/sra2fastq_gse195688/fastq/SRR17818474_2.fastq.gz,1
+BMP,s3://complementaire-project-tower-bucket/outputs/sra2fastq_gse195688/fastq/SRR17818473_1.fastq.gz,s3://complementaire-project-tower-bucket/outputs/sra2fastq_gse195688/fastq/SRR17818473_2.fastq.gz,2
