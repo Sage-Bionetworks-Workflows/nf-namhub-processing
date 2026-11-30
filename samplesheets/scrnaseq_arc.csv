@@ -1,5 +1,5 @@
 sample,fastq_1,fastq_2,fastq_barcode,sample_type
-E59_DF,syn://syn00000031,syn://syn00000032,,gex
-E59_DF,syn://syn00000033,syn://syn00000034,,gex
-E59_DF,syn://syn00000035,syn://syn00000036,syn://syn00000037,atac
-E59_DF,syn://syn00000038,syn://syn00000039,syn://syn00000040,atac
+E59_DF,s3://complementaire-project-tower-bucket/outputs/sra2fastq_gse260926/fastq/E59_DF_GEX_S1_L001_R1_001.fastq.gz,s3://complementaire-project-tower-bucket/outputs/sra2fastq_gse260926/fastq/E59_DF_GEX_S1_L001_R2_001.fastq.gz,,gex
+E59_DF,s3://complementaire-project-tower-bucket/outputs/sra2fastq_gse260926/fastq/E59_DF_GEX_S1_L002_R1_001.fastq.gz,s3://complementaire-project-tower-bucket/outputs/sra2fastq_gse260926/fastq/E59_DF_GEX_S1_L002_R2_001.fastq.gz,,gex
+E59_DF,s3://complementaire-project-tower-bucket/outputs/sra2fastq_gse260926/fastq/E59_DF_ATAC_S1_L001_R1_001.fastq.gz,s3://complementaire-project-tower-bucket/outputs/sra2fastq_gse260926/fastq/E59_DF_ATAC_S1_L001_R3_001.fastq.gz,s3://complementaire-project-tower-bucket/outputs/sra2fastq_gse260926/fastq/E59_DF_ATAC_S1_L001_R2_001.fastq.gz,atac
+E59_DF,s3://complementaire-project-tower-bucket/outputs/sra2fastq_gse260926/fastq/E59_DF_ATAC_S1_L002_R1_001.fastq.gz,s3://complementaire-project-tower-bucket/outputs/sra2fastq_gse260926/fastq/E59_DF_ATAC_S1_L002_R3_001.fastq.gz,s3://complementaire-project-tower-bucket/outputs/sra2fastq_gse260926/fastq/E59_DF_ATAC_S1_L002_R2_001.fastq.gz,atac
