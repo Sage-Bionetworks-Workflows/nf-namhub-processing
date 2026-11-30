@@ -59,11 +59,16 @@ task at 128 GB and 32 CPUs, which covers STAR on the full genome and Cell Ranger
 
 - **Full references.** Bulk runs use GRCh38 from `s3://sage-igenomes`: the explicit fasta, GTF,
   gene BED and STAR index paths Sage's NTAP rnaseq entry uses, and the atacseq `GRCh38` genome
-  key. The 10x runs use `refdata-gex-GRCh38-2020-A` and `refdata-cellranger-arc-GRCh38-2020-A-2.0.0`,
-  uploaded once to the workspace bucket, which is where NTAP keeps its 10x reference too.
-- **Inputs from Synapse.** Each nf-core run, and the `temposeq` entry, reads a samplesheet of
-  `syn://` URIs that `nf-synapse` SYNSTAGE stages to the workspace bucket first. The `cell_qc` and
-  `report` entries read earlier runs' outputs from the bucket instead.
+  key. The Cell Ranger run reads `refdata-gex-GRCh38-2020-A` in place from NTAP's bucket, the
+  same path NTAP's own scrnaseq entry uses. `refdata-cellranger-arc-GRCh38-2020-A-2.0.0` exists in
+  no Sage workspace and is unpacked once onto this workspace's bucket.
+- **Inputs are FASTQs converted from SRA.** The deposits are public in SRA, which serves a run as
+  a `.sra` container. nf-sra2fastq reads those containers where they sit on NCBI's
+  `sra-pub-run-odp`, checks every FASTQ it writes against the container's own read and base counts,
+  and publishes to the workspace bucket; synindex then registers the FASTQs in Synapse, which holds
+  the record of what each run consumed. The containers are transport: nothing copies, keeps or
+  indexes them. Each nf-core run, and the `temposeq` entry, reads a samplesheet of those FASTQs'
+  bucket paths. The `cell_qc` and `report` entries read earlier runs' outputs instead.
 - **Launch.** By hand from the Launchpad or `tw launch` first, then from an `orca-recipes`
   DAG-factory entry, which runs SYNSTAGE, the pipeline, synindex and provenance in one DAG.
   README.md has the steps.
@@ -82,11 +87,12 @@ which CI runs on every entry. Then the lab's own deposits, whole, from Synapse:
 | scRNA-seq, human | GSE267139 | the E59 epiphysis library, SRR28982099 | the Cell Ranger path, `cell_qc` on the RNA metrics |
 | TempO-Seq, TAMU | GSE268877 | three of 23 samples, one per cell source, two lanes each | the `temposeq` entry |
 
-The first real input is the ATAC pair, whose FASTQs go in Synapse folder
+The first real input is the ATAC pair, whose converted FASTQs are indexed into Synapse folder
 `syn78578643`. The chemistry of each 10x run is read from its record, not assumed: GSE267139 is
 10x 3' v3 (16 bp barcode, 12 bp UMI) with a 150 bp barcode read. ENA's FASTQs for GSE260926 drop
-the 24 bp ATAC barcode read, so those FASTQs come from SRA's normalized objects, which keep all
-four reads, and carry 10x file names, which the Cell Ranger ARC path parses.
+the 24 bp ATAC barcode read, which is why every source is converted from SRA's normalized objects:
+they keep all four reads. Conversion publishes each 10x library under the file names the Cell
+Ranger ARC path parses.
 
 ## Deliverables
 
@@ -120,14 +126,15 @@ defaults (phase 6).
 2. **Pipeline scaffold.** `main.nf` choosing a workflow by `params.entry`, `nextflow_schema.json`,
    the `test` profile with stub fixtures in `assets/test/`, and CI that stub-runs each entry and
    runs the pre-commit hooks.
-3. **References.** Upload `refdata-gex-GRCh38-2020-A` and `refdata-cellranger-arc-GRCh38-2020-A-2.0.0`
-   to the workspace bucket. The bulk references are already in `s3://sage-igenomes`.
-4. **Inputs.** Put each source's FASTQs in Synapse, write each samplesheet with their `syn://`
-   IDs, and stage it with SYNSTAGE. The ATAC pair comes first.
+3. **References.** Confirm cross-account read of NTAP's `refdata-gex-GRCh38-2020-A`, and unpack
+   `refdata-cellranger-arc-GRCh38-2020-A-2.0.0` onto the workspace bucket. The bulk references are
+   already in `s3://sage-igenomes`.
+4. **Inputs.** Convert each source accession with nf-sra2fastq and index the FASTQs into Synapse.
+   GSE195688 comes first: it fills both the ATAC and the RNA samplesheet.
 5. `thresholds/jachim-2026.yml`: the five thresholds from the memo, nothing else.
 
 Acceptance: a test profile completes on Seqera, CI's stub run of every entry passes, both 10x
-references are on the bucket, and the ATAC samplesheet stages.
+references resolve from a run, and GSE195688 converts to checked FASTQs.
 
 ### Phase 1: scRNA-seq
 
@@ -331,7 +338,7 @@ All made by the maintainer. None open.
 - **The four nf-core pipelines run unforked** (`rnaseq` 3.26.0, `atacseq` 2.1.2, `scrnaseq` 4.2.0, and `scdownstream` at its pinned commit), launched from Seqera's Launchpad or from an `orca-recipes` DAG-factory entry.
 - **Multiome counting is `nf-core/scrnaseq --aligner cellrangerarc`**, so Seqera runs it like the other nf-core pipelines.
 - **The scripts become one small Nextflow pipeline in this repository**, hand-written in the style of `nf-synapse`: `main.nf` chooses a workflow by `params.entry`, each step is a process under `modules/local/`, and `nextflow_schema.json` gives Seqera a launch form.
-- **Data on Seqera is nf-core test profiles and full data from Synapse.** Each nf-core pipeline is smoke-tested with `-profile test,sage`. Real inputs are full FASTQs in Synapse, staged by `nf-synapse` SYNSTAGE, on the full GRCh38 references in `s3://sage-igenomes` and the 10x `2020-A` references on the workspace bucket. The first real input is GSE195688's two human BMP ATAC replicates, SRR17818474 and SRR17818473, whose FASTQs go in Synapse folder `syn78578643`.
+- **Data on Seqera is nf-core test profiles and full data converted from SRA.** Each nf-core pipeline is smoke-tested with `-profile test,sage`. Real inputs are the lab's public deposits, converted by nf-sra2fastq onto the workspace bucket and indexed into Synapse, on the full GRCh38 references in `s3://sage-igenomes` and the 10x `2020-A` references. The first real input is GSE195688's two human BMP ATAC replicates, SRR17818474 and SRR17818473, whose FASTQs are indexed into Synapse folder `syn78578643`.
 - **TempO-Seq aligns with hisat2 and counts alignments at MAPQ 60 or above**, as EPA's `CompTox-httrpl` does (`hisat2 --no-spliced-alignment`, `aln_qual=60`).
 - **CI is a stub run of each entry plus pre-commit checks.** It checks the wiring, not the science.
 - **The evidence the repository is written from is held outside it**: the source memos, the Sage surveys and the annotated publications list.
@@ -350,7 +357,8 @@ nf-namhub-processing/
   conf/test.config                                 the stub-run test profile
   assets/test/                                     tiny placeholder inputs for stub runs
   params/<pipeline>.yml                            Seqera params for each nf-core run and each entry here
-  samplesheets/<pipeline>.csv                      samplesheets with syn:// IDs, nf-core formats unchanged
+  samplesheets/<pipeline>.csv                      samplesheets of bucket paths, nf-core formats unchanged
+  samplesheets/sra2fastq_<accession>.csv           one per source accession, for the conversion runs
   orca-recipes/namhub_processing_configs.yaml      DAG-factory entries
   thresholds/, multiqc/                            as before
   plan.md, README.md, validation.md
@@ -370,9 +378,10 @@ Profiles: `docker`, `test` (stub fixtures from `assets/test/`), and `sage` and t
 
 **How each run is launched.**
 
-- The nf-core pipelines: Launchpad, or `tw launch`, with `params/<pipeline>.yml` and a staged samplesheet. The test profile run first. The MACS2 override goes in as Nextflow config text.
-- `temposeq`: SYNSTAGE stages its samplesheet first, as for the nf-core runs, and it has a DAG-factory entry.
-- `cell_qc` and `report` read outputs of earlier runs from the workspace bucket, not Synapse, so they are launched by hand and have no DAG-factory entry.
+- Conversion: one nf-sra2fastq launch per source accession, before anything that reads its FASTQs. Each has a DAG-factory entry.
+- The nf-core pipelines: Launchpad, or `tw launch`, with `params/<pipeline>.yml` and its samplesheet on the bucket. The test profile run first. The MACS2 override goes in as Nextflow config text.
+- `temposeq`: launched like the nf-core runs, and it has a DAG-factory entry.
+- `cell_qc` and `report` address earlier runs' outputs directly rather than through a samplesheet in Synapse, so they are launched by hand and have no DAG-factory entry.
 
 ## Out of scope, on purpose
 
