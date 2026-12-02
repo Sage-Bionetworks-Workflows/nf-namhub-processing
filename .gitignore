@@ -18,3 +18,8 @@ trace*.txt
 
 # Internal working notes, kept outside the repository
 notes/
+
+# nf-test working state; the suite itself is in tests/
+.nf-test/
+.nf-test.log
+.nf-test-*.nf

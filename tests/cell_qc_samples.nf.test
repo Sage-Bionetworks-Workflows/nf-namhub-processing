@@ -1,0 +1,89 @@
+nextflow_function {
+
+    name "cellQcSamples"
+    script "main.nf"
+    function "cellQcSamples"
+
+    test("an scRNA-seq row keeps its matrix and leaves fragments empty") {
+        when {
+            params { input = "${projectDir}/tests/data/cell_qc_rna.csv" }
+            function {
+                """
+                input[0] = [ [sample: 'a', assay: 'scrnaseq', matrix: 'matrix_a', fragments: ''] ]
+                """
+            }
+        }
+        then {
+            assert function.success
+            def sample = function.result[0]
+            assert sample[0] == [id: 'a', assay: 'scrnaseq']
+            assert sample[1].toString().endsWith('matrix_a')
+            assert !sample[2]
+            assert !sample[3]
+        }
+    }
+
+    test("an unknown assay is rejected") {
+        when {
+            params { input = "${projectDir}/tests/data/cell_qc_rna.csv" }
+            function {
+                """
+                input[0] = [ [sample: 'a', assay: 'bulk', matrix: 'matrix_a', fragments: ''] ]
+                """
+            }
+        }
+        then {
+            assert function.failed
+            assert function.stdout.any { it.contains("use scrnaseq or multiome") } ||
+                   function.stderr.any { it.contains("use scrnaseq or multiome") }
+        }
+    }
+
+    test("a multiome row without fragments is rejected") {
+        when {
+            params { input = "${projectDir}/tests/data/cell_qc_rna.csv" }
+            function {
+                """
+                input[0] = [ [sample: 'a', assay: 'multiome', matrix: 'matrix_a', fragments: ''] ]
+                """
+            }
+        }
+        then {
+            assert function.failed
+            assert function.stdout.any { it.contains("multiome sample a needs fragments") } ||
+                   function.stderr.any { it.contains("multiome sample a needs fragments") }
+        }
+    }
+
+    test("an scRNA-seq row with fragments is rejected") {
+        when {
+            params { input = "${projectDir}/tests/data/cell_qc_rna.csv" }
+            function {
+                """
+                input[0] = [ [sample: 'a', assay: 'scrnaseq', matrix: 'matrix_a', fragments: 'frags_a.tsv.gz'] ]
+                """
+            }
+        }
+        then {
+            assert function.failed
+            assert function.stdout.any { it.contains("scrnaseq sample a takes no fragments") } ||
+                   function.stderr.any { it.contains("scrnaseq sample a takes no fragments") }
+        }
+    }
+
+    test("fragments without their tabix index are rejected") {
+        when {
+            params { input = "${projectDir}/tests/data/cell_qc_rna.csv" }
+            function {
+                """
+                input[0] = [ [sample: 'a', assay: 'multiome', matrix: 'matrix_a', fragments: 'frags_noidx.tsv.gz'] ]
+                """
+            }
+        }
+        then {
+            assert function.failed
+            assert function.stdout.any { it.contains("fragments index for a") } ||
+                   function.stderr.any { it.contains("fragments index for a") }
+        }
+    }
+}

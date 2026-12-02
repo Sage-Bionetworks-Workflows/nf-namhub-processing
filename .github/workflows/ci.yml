@@ -1,5 +1,6 @@
-# Stub-runs each entry on the test profile and runs the pre-commit hooks. It checks the wiring, not
-# the science: stub blocks only create empty files, so no container is pulled.
+# Stub-runs each entry on the test profile, runs the nf-test suite, and runs the pre-commit hooks.
+# The stub runs check the wiring: stub blocks only create empty files, so no container is pulled.
+# The nf-test suite checks the samplesheet validation in main.nf and the metrics bin/ computes.
 name: CI
 
 on:
@@ -22,6 +23,22 @@ jobs:
           version: "25.10.4"
       - name: Stub run
         run: nextflow run main.nf -stub -profile test --entry ${{ matrix.entry }} --outdir results -ansi-log false
+
+  nf-test:
+    name: nf-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: nf-core/setup-nextflow@893c28b667aedeba26e37f296d260ccc5bc4d914  # v3.0.1
+        with:
+          version: "25.10.4"
+      - uses: nf-core/setup-nf-test@4069fbbaabe94c08faba4ad261bfa88225ba133f  # v2
+        with:
+          version: "0.9.4"
+      # nf-test.config selects the docker profile. The runners are amd64, so the biocontainers
+      # the metric tests pull run natively and emulate_amd64 is not needed.
+      - name: Run nf-test
+        run: nf-test test
 
   pre-commit:
     runs-on: ubuntu-latest

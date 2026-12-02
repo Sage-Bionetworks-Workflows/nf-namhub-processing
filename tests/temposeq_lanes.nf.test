@@ -1,0 +1,49 @@
+nextflow_function {
+
+    name "temposeqLanes"
+    script "main.nf"
+    function "temposeqLanes"
+
+    test("rows sharing a sample group into one entry, their FASTQs in row order") {
+        when {
+            params {
+                input = "${projectDir}/tests/data/temposeq_lanes.csv"
+            }
+            function {
+                """
+                input[0] = [
+                    [sample: 'a', fastq_1: 'a_L002.fastq.gz'],
+                    [sample: 'a', fastq_1: 'a_L001.fastq.gz'],
+                    [sample: 'b', fastq_1: 'b_L001.fastq.gz'],
+                ]
+                """
+            }
+        }
+        then {
+            assert function.success
+            def lanes = function.result
+            assert lanes.size() == 2
+            assert lanes[0][0] == [id: 'a']
+            assert lanes[0][1].collect { it.tokenize('/').last() } == ['a_L002.fastq.gz', 'a_L001.fastq.gz']
+            assert lanes[1][0] == [id: 'b']
+        }
+    }
+
+    test("a fastq_1 that is not .fastq.gz or .fq.gz is rejected") {
+        when {
+            params {
+                input = "${projectDir}/tests/data/temposeq_lanes.csv"
+            }
+            function {
+                """
+                input[0] = [ [sample: 'a', fastq_1: 'a_L001.fastq'] ]
+                """
+            }
+        }
+        then {
+            assert function.failed
+            assert function.stdout.any { it.contains("is not a .fastq.gz or .fq.gz file") } ||
+                   function.stderr.any { it.contains("is not a .fastq.gz or .fq.gz file") }
+        }
+    }
+}

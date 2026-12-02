@@ -1,0 +1,67 @@
+nextflow_process {
+
+    name "CELL_QC"
+    script "modules/local/cell_qc/main.nf"
+    process "CELL_QC"
+
+    // tests/data/cell_qc holds a four-cell matrix built so each cell fails exactly one criterion
+    // and one cell passes all of them. The fixture's own README is the comment in build order in
+    // tests/data/cell_qc/matrix: 5 genes/5 UMIs kept, 2 genes fails min_genes, 94% mito fails
+    // mito, 3 genes over 300 UMIs fails complexity.
+
+    def row = { tsv ->
+        def lines = path(tsv).readLines().findAll { !it.startsWith('#') && it.trim() }
+        [lines[0].split('\t', -1), lines[1].split('\t', -1)].transpose().collectEntries()
+    }
+
+    test("each criterion is counted independently, and ATAC columns stay blank without fragments") {
+        when {
+            params { outdir = "$outputDir" }
+            process {
+                """
+                input[0] = [ [id: 'rna', assay: 'scrnaseq'],
+                             file("${projectDir}/tests/data/cell_qc/matrix"),
+                             [], [] ]
+                input[1] = []
+                input[2] = file("${projectDir}/tests/data/cell_qc/thresholds_test.yml")
+                """
+            }
+        }
+        then {
+            assert process.success
+            def r = row(process.out.table[0][1])
+            assert r.Sample              == 'rna'
+            assert r.Assay               == 'scrnaseq'
+            assert r['Cells in']         == '4'
+            assert r['Fail genes']       == '1'
+            assert r['Fail complexity']  == '1'
+            assert r['Fail mito']        == '1'
+            // blank, not zero: no fragments file was given, so the filter does not apply
+            assert r['Fail nucleosome']  == ''
+            assert r['Fail TSS']         == ''
+            assert r['Cells out']        == '1'
+        }
+    }
+
+    test("a threshold no cell reaches keeps nothing, and does not crash on the empty result") {
+        when {
+            params { outdir = "$outputDir" }
+            process {
+                """
+                input[0] = [ [id: 'strict', assay: 'scrnaseq'],
+                             file("${projectDir}/tests/data/cell_qc/matrix"),
+                             [], [] ]
+                input[1] = []
+                input[2] = file("${projectDir}/tests/data/cell_qc/thresholds_strict.yml")
+                """
+            }
+        }
+        then {
+            assert process.success
+            def r = row(process.out.table[0][1])
+            assert r['Cells in']   == '4'
+            assert r['Fail genes'] == '4'
+            assert r['Cells out']  == '0'
+        }
+    }
+}

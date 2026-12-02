@@ -313,6 +313,122 @@ Acceptance: the `temposeq` entry runs on Seqera on the three staged GSE268877 sa
 - **Concentration-response modeling.** House et al. and TAMU's workflow papers both continue into
   points of departure. That is analysis past QC and is out of scope with everything else.
 
+### Phase 7: tests
+
+The stub runs prove the channels connect. Nothing proves a samplesheet is rejected for the right
+reason, or that a QC metric is the number EPA defines. This phase adds both, and nothing else: no
+end-to-end run on real data, which phase 6's launches already are.
+
+The tests are in two layers because the code is. `main.nf` validates samplesheets in Groovy, which
+is fast to test and has no containers. `bin/` computes the numbers, which needs the real container
+and real input but not a real dataset.
+
+#### What has to change in main.nf first
+
+Validation is inline in the workflow bodies, and the entry workflows emit nothing, so no test can
+reach it. It becomes named functions, called from the same place:
+
+| Function | Takes | Returns | Lifted from |
+|---|---|---|---|
+| `cellQcSamples(rows)` | the samplesheet's rows | the `[meta, matrix, fragments, index]` list | `CELL_QC_ENTRY`'s `collect` block |
+| `temposeqLanes(rows)` | the samplesheet's rows | `[[meta, fastqs], ...]`, lanes in row order | `TEMPOSEQ_ENTRY`'s `lanes` loop |
+| `cellQcGtf(samples)` | that list | the GTF file, or empty when no row has fragments | `CELL_QC_ENTRY`'s `needsGtf` check |
+| `reportPaths(rows)` | the samplesheet's rows | the staged path list | `REPORT_ENTRY`'s `collect` block |
+
+`readSamplesheet`, `samplesheetPath` and `checkNames` are already functions and need no change.
+The entry workflows keep their behaviour: each calls its function and passes the result to the same
+processes.
+
+#### Layer 1: samplesheet and entry validation
+
+nf-test function tests against `main.nf`. No processes run, no containers are pulled; each test is
+a function call with `params.input` set to a fixture. Each case drives every branch of one rule
+rather than taking a row each, and asserts the error message names the offending row or column,
+because an error that does not is as bad as none.
+
+| Case | Covers |
+|---|---|
+| entry and output guards | `--entry` missing, `--entry` unknown, `--outdir` missing |
+| samplesheet shape | `--input` missing, header-only file, a missing column named in the error |
+| names | an illegal character, and a repeat where the column must be unique and where it may repeat |
+| path resolution | relative against the samplesheet's directory, absolute unchanged, a URI unchanged, and a missing path named in the error |
+| `cell_qc` row rules | unknown assay, multiome without fragments, scrnaseq with fragments, fragments without their `.tbi` |
+| `cell_qc` GTF rule | required when a row has fragments, not required when none does |
+| `temposeq` FASTQ rule | an extension that is not `.fastq.gz` or `.fq.gz` |
+| `temposeq` lanes | rows sharing a sample group into one entry, their FASTQs in row order |
+| `report` staging | a directory without `multiqc.parquet` is staged rather than stopping the run |
+
+The lane case is the one worth writing first. Lane order decides how FASTP concatenates, and
+nothing anywhere else would catch it changing.
+
+`log.warn` does not reach `function.stdout` or `function.stderr` in an nf-test function test, so
+where a rule warns rather than fails, the test asserts the run continues and the value is right,
+not the wording of the warning.
+
+#### Layer 2: the metrics
+
+Process-level nf-test cases with real inputs, run in each process's own container, snapshotted.
+These are the only tests that pull containers, and they are small enough to stay seconds each.
+
+`TEMPOSEQ_QC` is the priority: seven metrics, a flag whose order matters, and a Gini coefficient
+reimplemented from httrpl by hand.
+
+| Case | Fixture | Asserts |
+|---|---|---|
+| every metric on a known panel | 20 probes, hand-computed counts | all seven metrics, each to its documented definition |
+| Gini on a flat panel | every probe equal | `gini_coef` is 0 |
+| Gini on a spike | one probe holds everything | `gini_coef` approaches 1 |
+| flag order | a sample missing two thresholds | the flag is the *first* missed, not the last |
+| flag OK | a sample clearing every threshold | `OK` |
+| panel scaling | a panel smaller than EPA's 21,111 | `min_n_sig80` and `min_n_cov5` are scaled, and the table shows the applied values |
+| genes | two probes on one gene | the gene's count is their sum |
+| unmapped probe | a probe absent from `probe2gene` | behaves as the script documents, and does not silently drop reads |
+| zero counts | an all-zero count table | no division by zero; the row is written and flagged |
+
+`CELL_QC` takes a tiny `filtered_feature_bc_matrix` written by the fixture, not Cell Ranger:
+
+| Case | Fixture | Asserts |
+|---|---|---|
+| scrnaseq | 10 cells, known per-cell values | the three RNA metrics, and the count passing each threshold |
+| every cell fails | all below threshold | zero passing, and no crash on an empty result |
+| scrnaseq leaves ATAC blank | no fragments | the ATAC columns are blank, not zero |
+
+`FASTP`, `TEMPOSEQ_COUNT` and `MULTIQC_REPORT` get no metric tests: they are upstream tools and a
+report writer, the stub runs cover their wiring, and testing them would be testing hisat2 and
+MultiQC.
+
+Two gaps are left open on purpose, both recorded here so they are chosen rather than forgotten:
+
+- **`CELL_QC`'s multiome path.** Its fixture needs a bgzip-compressed fragments file and a tabix
+  index, which no hand-written file can be. Generating one would make the fixture the output of a
+  tool rather than something a reviewer can check by eye, so the ATAC metrics stay untested.
+- **`PROBE_INDEX`'s manifest parsing.** It is the one script that reads an external vendor format,
+  and a BioSpyder manifest parsed wrongly would give a silently wrong `probe2gene.tsv` and corrupt
+  every gene count downstream. The hisat2 build around it is not worth testing; the parsing is, and
+  it is the first thing to add after this phase lands.
+
+#### Fixtures
+
+Under `tests/data/`, separate from `assets/test/`, which stays what it is: placeholders for stub
+runs. Every fixture is written by hand or by a script in `tests/data/`, is under a few kilobytes,
+and is readable: a reviewer should be able to work out the expected metric from the input by hand.
+No fixture is a subsample of real data, because then the expected values come from running the code
+being tested.
+
+#### CI
+
+One `nf-test` job beside the existing `stub` matrix in `ci.yml`, running `nf-test test`. No shards,
+no profile matrix, no `--changed-since`: at this size the whole suite is faster than deciding which
+part of it to run. The stub matrix stays.
+
+#### What is not built
+
+- **An end-to-end run on real data.** Phase 6's launches are that, against inputs whose size is the
+  point. A CI-sized copy would prove less and cost more.
+- **Tests for the nf-core pipelines.** They are run unforked and test themselves.
+- **A coverage target.** The list above is the coverage; a percentage over `main.nf` would mostly
+  measure how much of it is `include` lines.
+
 ## Decisions
 
 All made by the maintainer. None open.
@@ -324,7 +440,7 @@ All made by the maintainer. None open.
 - **The scripts become one small Nextflow pipeline in this repository**, hand-written in the style of `nf-synapse`: `main.nf` chooses a workflow by `params.entry`, each step is a process under `modules/local/`, and `nextflow_schema.json` gives Seqera a launch form.
 - **Data on Seqera is nf-core test profiles and full data converted from SRA.** Each nf-core pipeline is smoke-tested with `-profile test,sage`. Real inputs are the lab's public deposits, converted by nf-sra2fastq onto the workspace bucket and indexed into Synapse, on the full GRCh38 references in `s3://sage-igenomes` and the 10x `2020-A` references. The first real input is GSE195688's two human BMP ATAC replicates, SRR17818474 and SRR17818473, whose FASTQs are indexed into Synapse folder `syn78578643`.
 - **TempO-Seq aligns with hisat2 and counts alignments at MAPQ 60 or above**, as EPA's `CompTox-httrpl` does (`hisat2 --no-spliced-alignment`, `aln_qual=60`).
-- **CI is a stub run of each entry plus pre-commit checks.** It checks the wiring, not the science.
+- **CI is a stub run of each entry, an nf-test suite, and pre-commit checks.** The stub runs check the wiring; the nf-test suite checks the samplesheet validation in `main.nf` and the metrics the scripts in `bin/` compute. Phase 7 is the suite.
 - **The evidence the repository is written from is held outside it**: the source memos, the Sage surveys and the annotated publications list.
 - Unchanged: human data only; references are Sage's defaults (GRCh38, the 10x `2020-A` builds), not the lab's; bulk RNA-seq runs STAR+Salmon only; bulk ATAC takes two replicates so consensus peaks run; per-cell QC is one R script with one thresholds profile, writing a count table and no filtered object, with ATAC metrics from Signac; doublet annotation is optional; Cell Ranger runs as the lab ran it; TempO-Seq follows EPA's commands and thresholds and reports its QC flag without enforcing it.
 
@@ -340,6 +456,7 @@ nf-namhub-processing/
   conf/macs2_nolambda.config                       the MACS2 override for nf-core/atacseq
   conf/test.config                                 the stub-run test profile
   assets/test/                                     tiny placeholder inputs for stub runs
+  nf-test.config, tests/                           the nf-test suite and its fixtures under tests/data/
   params/<pipeline>.yml                            Seqera params for each nf-core run and each entry here
   samplesheets/<pipeline>.csv                      samplesheets of bucket paths, nf-core formats unchanged
   samplesheets/sra2fastq_<accession>.csv           one per source accession, for the conversion runs

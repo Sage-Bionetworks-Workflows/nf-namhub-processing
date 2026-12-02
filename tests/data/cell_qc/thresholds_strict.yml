@@ -1,0 +1,7 @@
+# The same five keys with a gene floor no cell in the fixture reaches, so every cell fails
+# and the table has to come out with nothing kept.
+min_genes: 1000
+min_log10_genes_per_umi: 0.3
+max_pct_mito: 20
+max_nucleosome_signal: 2
+min_tss_enrichment: 1
