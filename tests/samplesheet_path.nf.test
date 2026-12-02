@@ -52,4 +52,24 @@ nextflow_function {
                    function.stderr.any { it.contains("matrix for a no_such_matrix does not exist") }
         }
     }
+
+    // Every samplesheet a Tower run reads holds s3:// paths, so the branch that treats a URI as
+    // absolute is the one those launches depend on. file:// is the same branch of the same regex
+    // and can be checked without credentials or a network call.
+    test("a URI is used unchanged, not resolved against the samplesheet's directory") {
+        when {
+            params { input = "${projectDir}/tests/data/cell_qc_rna.csv" }
+            function {
+                """
+                input[0] = "file://${projectDir}/tests/data/matrix_b"
+                input[1] = 'matrix for b'
+                """
+            }
+        }
+        then {
+            assert function.success
+            assert function.result.toString().endsWith('/tests/data/matrix_b')
+            assert !function.result.toString().contains('tests/data/tests/data')
+        }
+    }
 }
