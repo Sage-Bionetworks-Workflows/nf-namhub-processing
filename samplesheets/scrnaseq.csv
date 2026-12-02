@@ -1,2 +1,2 @@
 sample,fastq_1,fastq_2
-E59_EP,syn://syn00000021,syn://syn00000022
+E59_EP,s3://complementaire-project-tower-bucket/outputs/sra2fastq_gse267139/fastq/E59_EP_S1_L001_R1_001.fastq.gz,s3://complementaire-project-tower-bucket/outputs/sra2fastq_gse267139/fastq/E59_EP_S1_L001_R2_001.fastq.gz

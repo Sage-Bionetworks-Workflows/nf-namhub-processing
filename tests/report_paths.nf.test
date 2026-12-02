@@ -1,0 +1,25 @@
+nextflow_function {
+
+    name "reportPaths"
+    script "main.nf"
+    function "reportPaths"
+
+    // The warning itself is not asserted: log.warn does not reach function.stdout or stderr in an
+    // nf-test function test. What is asserted is the half that matters for the run, that a
+    // directory MultiQC cannot read is staged anyway rather than stopping the pipeline.
+    test("a directory without multiqc.parquet is staged and does not fail") {
+        when {
+            params { input = "${projectDir}/tests/data/report.csv" }
+            function {
+                """
+                input[0] = [ [name: 'run_a', path: 'report_dir'] ]
+                """
+            }
+        }
+        then {
+            assert function.success
+            assert function.result.size() == 1
+            assert function.result[0].toString().endsWith('/tests/data/report_dir')
+        }
+    }
+}

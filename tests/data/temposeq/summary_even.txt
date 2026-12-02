@@ -1,0 +1,3 @@
+HISAT2 summary stats:
+	Total reads: 2000
+	Aligned 0 time: 0

@@ -1,0 +1,143 @@
+nextflow_process {
+
+    name "TEMPOSEQ_QC"
+    script "modules/local/temposeq_qc/main.nf"
+    process "TEMPOSEQ_QC"
+
+    // The fixtures are a 20-probe panel whose metrics can be worked out by hand; tests/data/temposeq
+    // holds them. Expected values are written out below rather than snapshotted, so a change to a
+    // metric has to be argued for rather than accepted with --update-snapshot.
+
+    def row = { tsv ->
+        def lines = path(tsv).readLines().findAll { !it.startsWith('#') && it.trim() }
+        [lines[0].split('\t'), lines[1].split('\t')].transpose().collectEntries()
+    }
+
+    test("every metric on an even 20-probe panel, and probes summed to genes") {
+        when {
+            params { outdir = "$outputDir" }
+            process {
+                """
+                input[0] = [ [id: 'even'],
+                             file("${projectDir}/tests/data/temposeq/counts_even.tsv"),
+                             file("${projectDir}/tests/data/temposeq/summary_even.txt") ]
+                input[1] = file("${projectDir}/tests/data/temposeq/probe2gene.tsv")
+                input[2] = file("${projectDir}/tests/data/temposeq/thresholds_test.yml")
+                """
+            }
+        }
+        then {
+            assert process.success
+            def r = row(process.out.table[0][1])
+            assert r.n_reads             == '2000'
+            assert r.n_reads_mapd        == '1000'
+            assert r.mapd_frac           == '0.5'
+            assert r.n_cov5              == '20'
+            assert r.n_sig80             == '17'    // 17 probes of 20 carry more than 80%
+            assert r.top10_prop          == '0.5'
+            assert r.gini_coef           == '0'     // every probe equal
+            assert r.qc_flag             == 'OK'
+            assert r.panel_probes        == '20'
+            assert r.min_n_sig80_applied == '1'     // 1000 scaled from 21111 probes to 20
+            assert r.min_n_cov5_applied  == '5'     // 5000 scaled the same way
+
+            def genes = path(process.out.gene_counts[0][1]).readLines().drop(1)
+                            .collectEntries { def c = it.split('\t'); [c[0], c[1]] }
+            assert genes.size() == 19               // P01 and P02 share GENE_A
+            assert genes.GENE_A == '100'            // their counts summed
+            assert genes.GENE_P03 == '50'
+        }
+    }
+
+    test("one probe carrying the whole panel") {
+        when {
+            params { outdir = "$outputDir" }
+            process {
+                """
+                input[0] = [ [id: 'spike'],
+                             file("${projectDir}/tests/data/temposeq/counts_spike.tsv"),
+                             file("${projectDir}/tests/data/temposeq/summary_spike.txt") ]
+                input[1] = file("${projectDir}/tests/data/temposeq/probe2gene.tsv")
+                input[2] = file("${projectDir}/tests/data/temposeq/thresholds_test.yml")
+                """
+            }
+        }
+        then {
+            assert process.success
+            def r = row(process.out.table[0][1])
+            assert r.n_sig80    == '1'
+            assert r.top10_prop == '1'      // fewer than ten probes have reads
+            assert r.gini_coef  == '0.95'   // the most uneven a 20-probe panel can be
+            assert r.n_cov5     == '1'
+            assert r.qc_flag    == 'LOW_NCOV5'
+        }
+    }
+
+    test("the flag is the first threshold missed, not the last") {
+        when {
+            params { outdir = "$outputDir" }
+            process {
+                """
+                input[0] = [ [id: 'lowmapd'],
+                             file("${projectDir}/tests/data/temposeq/counts_lowmapd.tsv"),
+                             file("${projectDir}/tests/data/temposeq/summary_lowmapd.txt") ]
+                input[1] = file("${projectDir}/tests/data/temposeq/probe2gene.tsv")
+                input[2] = file("${projectDir}/tests/data/temposeq/thresholds_test.yml")
+                """
+            }
+        }
+        then {
+            assert process.success
+            def r = row(process.out.table[0][1])
+            // this sample misses min_mapd_frac AND min_n_reads_mapd; LOW_MAPD_FRAC comes first
+            assert r.mapd_frac    == '0.2'
+            assert r.n_reads_mapd == '200'
+            assert r.qc_flag      == 'LOW_MAPD_FRAC'
+        }
+    }
+
+    test("a sample with no mapped reads is reported rather than crashing") {
+        when {
+            params { outdir = "$outputDir" }
+            process {
+                """
+                input[0] = [ [id: 'zero'],
+                             file("${projectDir}/tests/data/temposeq/counts_zero.tsv"),
+                             file("${projectDir}/tests/data/temposeq/summary_zero.txt") ]
+                input[1] = file("${projectDir}/tests/data/temposeq/probe2gene.tsv")
+                input[2] = file("${projectDir}/tests/data/temposeq/thresholds_test.yml")
+                """
+            }
+        }
+        then {
+            assert process.success
+            def r = row(process.out.table[0][1])
+            assert r.n_reads_mapd == '0'
+            assert r.mapd_frac    == '0'
+            assert r.n_cov5       == '0'
+            assert r.n_sig80      == '0'
+            assert r.top10_prop   == 'NA'
+            assert r.gini_coef    == 'NA'
+            assert r.qc_flag      == 'LOW_MAPD_FRAC'
+        }
+    }
+
+    test("counts and probe2gene from different references are refused") {
+        when {
+            params { outdir = "$outputDir" }
+            process {
+                """
+                input[0] = [ [id: 'even'],
+                             file("${projectDir}/tests/data/temposeq/counts_even.tsv"),
+                             file("${projectDir}/tests/data/temposeq/summary_even.txt") ]
+                input[1] = file("${projectDir}/tests/data/temposeq/probe2gene_short.tsv")
+                input[2] = file("${projectDir}/tests/data/temposeq/thresholds_test.yml")
+                """
+            }
+        }
+        then {
+            assert process.failed
+            assert process.errorReport.contains("counts and probe2gene disagree")
+        }
+    }
+}

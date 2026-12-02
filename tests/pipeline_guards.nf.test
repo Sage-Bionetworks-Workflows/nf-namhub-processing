@@ -1,0 +1,45 @@
+nextflow_pipeline {
+
+    name "entry and output guards"
+    script "main.nf"
+
+    test("no --entry is rejected, and the error lists the entries") {
+        when {
+            params {
+                outdir = "$outputDir"
+            }
+        }
+        then {
+            assert workflow.failed
+            assert workflow.stdout.any { it.contains("--entry is required") } ||
+                   workflow.stderr.any { it.contains("--entry is required") }
+        }
+    }
+
+    test("an unknown --entry is rejected") {
+        when {
+            params {
+                entry = "bulk_rnaseq"
+                outdir = "$outputDir"
+            }
+        }
+        then {
+            assert workflow.failed
+            assert workflow.stdout.any { it.contains("Invalid entry 'bulk_rnaseq'") } ||
+                   workflow.stderr.any { it.contains("Invalid entry 'bulk_rnaseq'") }
+        }
+    }
+
+    test("no --outdir is rejected") {
+        when {
+            params {
+                entry = "report"
+            }
+        }
+        then {
+            assert workflow.failed
+            assert workflow.stdout.any { it.contains("--outdir is required") } ||
+                   workflow.stderr.any { it.contains("--outdir is required") }
+        }
+    }
+}

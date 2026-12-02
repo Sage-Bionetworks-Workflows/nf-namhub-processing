@@ -1,0 +1,35 @@
+nextflow_function {
+
+    name "cellQcGtf"
+    script "main.nf"
+    function "cellQcGtf"
+
+    test("a samplesheet with fragments needs --gtf") {
+        when {
+            function {
+                """
+                input[0] = [ [ [id: 'a', assay: 'multiome'], 'matrix_a', 'frags_a.tsv.gz', 'frags_a.tsv.gz.tbi' ] ]
+                """
+            }
+        }
+        then {
+            assert function.failed
+            assert function.stdout.any { it.contains("--gtf is required when a row has fragments") } ||
+                   function.stderr.any { it.contains("--gtf is required when a row has fragments") }
+        }
+    }
+
+    test("a samplesheet of scRNA-seq rows runs without --gtf") {
+        when {
+            function {
+                """
+                input[0] = [ [ [id: 'a', assay: 'scrnaseq'], 'matrix_a', [], [] ] ]
+                """
+            }
+        }
+        then {
+            assert function.success
+            assert !function.result
+        }
+    }
+}

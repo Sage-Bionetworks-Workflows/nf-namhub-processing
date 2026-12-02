@@ -1,0 +1,58 @@
+nextflow_function {
+
+    name "checkNames"
+    script "main.nf"
+    function "checkNames"
+
+    test("an illegal character in a name is rejected, and the error names it") {
+        when {
+            params { input = "${projectDir}/tests/data/cell_qc_rna.csv" }
+            function {
+                """
+                input[0] = [ [sample: 'a/b'] ]
+                input[1] = 'sample'
+                input[2] = true
+                """
+            }
+        }
+        then {
+            assert function.failed
+            assert function.stdout.any { it.contains("sample 'a/b' may contain only letters") } ||
+                   function.stderr.any { it.contains("sample 'a/b' may contain only letters") }
+        }
+    }
+
+    test("a repeat is rejected where the column must be unique") {
+        when {
+            params { input = "${projectDir}/tests/data/cell_qc_rna.csv" }
+            function {
+                """
+                input[0] = [ [sample: 'a'], [sample: 'a'] ]
+                input[1] = 'sample'
+                input[2] = true
+                """
+            }
+        }
+        then {
+            assert function.failed
+            assert function.stdout.any { it.contains("sample repeated: a") } ||
+                   function.stderr.any { it.contains("sample repeated: a") }
+        }
+    }
+
+    test("the same repeat is allowed where the column may repeat") {
+        when {
+            params { input = "${projectDir}/tests/data/cell_qc_rna.csv" }
+            function {
+                """
+                input[0] = [ [sample: 'a'], [sample: 'a'] ]
+                input[1] = 'sample'
+                input[2] = false
+                """
+            }
+        }
+        then {
+            assert function.success
+        }
+    }
+}

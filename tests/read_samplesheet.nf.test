@@ -1,0 +1,53 @@
+nextflow_function {
+
+    name "readSamplesheet"
+    script "main.nf"
+    function "readSamplesheet"
+
+    test("a samplesheet with no --input is rejected") {
+        when {
+            function {
+                """
+                input[0] = ['sample', 'assay']
+                """
+            }
+        }
+        then {
+            assert function.failed
+            assert function.stdout.any { it.contains("--input is required") } ||
+                   function.stderr.any { it.contains("--input is required") }
+        }
+    }
+
+    test("a samplesheet with only a header is rejected") {
+        when {
+            params { input = "${projectDir}/tests/data/empty.csv" }
+            function {
+                """
+                input[0] = ['sample', 'assay', 'matrix', 'fragments']
+                """
+            }
+        }
+        then {
+            assert function.failed
+            assert function.stdout.any { it.contains("has no rows") } ||
+                   function.stderr.any { it.contains("has no rows") }
+        }
+    }
+
+    test("a missing column is named in the error") {
+        when {
+            params { input = "${projectDir}/tests/data/missing_column.csv" }
+            function {
+                """
+                input[0] = ['sample', 'assay', 'matrix', 'fragments']
+                """
+            }
+        }
+        then {
+            assert function.failed
+            assert function.stdout.any { it.contains("lacks column(s): assay, matrix, fragments") } ||
+                   function.stderr.any { it.contains("lacks column(s): assay, matrix, fragments") }
+        }
+    }
+}

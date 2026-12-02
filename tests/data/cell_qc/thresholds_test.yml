@@ -1,0 +1,9 @@
+# Thresholds for the fixture matrix in this directory. The lab's own values are in
+# thresholds/jachim-2026.yml and expect real nuclei: min_genes of 1000 would need a fixture with
+# more than a thousand expressed genes per cell, which no one could check by eye. These are the
+# same five keys at a scale the four-cell fixture can exercise.
+min_genes: 2
+min_log10_genes_per_umi: 0.3
+max_pct_mito: 20
+max_nucleosome_signal: 2
+min_tss_enrichment: 1

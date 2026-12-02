@@ -1,7 +1,7 @@
 sample,fastq_1
-H12-Lonza-340-R3,syn://syn00000041
-H12-Lonza-340-R3,syn://syn00000042
-F9-OAT-Tert-R1,syn://syn00000043
-F9-OAT-Tert-R1,syn://syn00000044
-C11-Par-ciPTEC-R1,syn://syn00000045
-C11-Par-ciPTEC-R1,syn://syn00000046
+H12-Lonza-340-R3,s3://complementaire-project-tower-bucket/outputs/sra2fastq_gse268877/fastq/SRR29262059.fastq.gz
+H12-Lonza-340-R3,s3://complementaire-project-tower-bucket/outputs/sra2fastq_gse268877/fastq/SRR29262060.fastq.gz
+F9-OAT-Tert-R1,s3://complementaire-project-tower-bucket/outputs/sra2fastq_gse268877/fastq/SRR29262073.fastq.gz
+F9-OAT-Tert-R1,s3://complementaire-project-tower-bucket/outputs/sra2fastq_gse268877/fastq/SRR29262074.fastq.gz
+C11-Par-ciPTEC-R1,s3://complementaire-project-tower-bucket/outputs/sra2fastq_gse268877/fastq/SRR29262102.fastq.gz
+C11-Par-ciPTEC-R1,s3://complementaire-project-tower-bucket/outputs/sra2fastq_gse268877/fastq/SRR29262101.fastq.gz

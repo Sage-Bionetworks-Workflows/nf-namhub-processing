@@ -7,7 +7,7 @@
 # Mirrors the live `ntap_add5_scrnaseq` entry in orca-recipes' DAG factory: same pipeline, same
 # aligner, same CellBender step, on the current release instead of 4.1.0.
 #
-# `input` and `outdir` are not here: the launcher supplies them (README.md, and the
+# `input` and `outdir` are not here: the launcher supplies them (running.md, and the
 # `namhub_processing_scrnaseq` entry in orca-recipes/namhub_processing_configs.yaml).
 
 aligner: cellranger
@@ -18,9 +18,12 @@ aligner: cellranger
 protocol: 10XV3
 genome: GRCh38
 
-# 10x references are not in sage-igenomes. refdata-gex-GRCh38-2020-A is uploaded once to the
-# workspace bucket; README.md says where it comes from.
-cellranger_index: s3://complementaire-project-tower-bucket/reference/10x_references/refdata-gex-GRCh38-2020-A
+# 10x references are not in sage-igenomes. This is NTAP's copy, the same path the live
+# `ntap_add5_scrnaseq` entry reads (orca-recipes dags/bdf_poc_configs.yaml), used in place rather
+# than duplicated onto this workspace's bucket. It needs cross-account read on
+# ntap-add5-project-tower-bucket; without it the run fails resolving this path, and the reference
+# has to be copied to s3://complementaire-project-tower-bucket/reference/10x_references/ instead.
+cellranger_index: s3://ntap-add5-project-tower-bucket/reference/10x_references/refdata-gex-GRCh38-2020-A
 
 # CellBender is what the NTAP entry treats as the scRNA-seq product, so it stays on.
 skip_cellbender: false

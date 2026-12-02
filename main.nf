@@ -53,12 +53,10 @@ def checkNames(List rows, String column, boolean unique) {
     }
 }
 
-workflow CELL_QC_ENTRY {
-    main:
-    def rows = readSamplesheet(['sample', 'assay', 'matrix', 'fragments'])
-    checkNames(rows, 'sample', true)
-
-    def samples = rows.collect { row ->
+// One entry per row: [meta, matrix, fragments, index]. A scRNA-seq row has no fragments, so its
+// fragments and index are empty.
+def cellQcSamples(List rows) {
+    return rows.collect { row ->
         if (!(row.assay in ['scrnaseq', 'multiome'])) {
             error "${params.input}: sample ${row.sample} has assay '${row.assay}'; use scrnaseq or multiome"
         }
@@ -74,22 +72,21 @@ workflow CELL_QC_ENTRY {
         def index = row.fragments ? samplesheetPath("${row.fragments}.tbi", "fragments index for ${row.sample}") : []
         [[id: row.sample, assay: row.assay], matrix, fragments, index]
     }
+}
 
+// The GTF that places transcription start sites. Only a sample with fragments needs one, so a
+// samplesheet of scRNA-seq rows runs without --gtf.
+def cellQcGtf(List samples) {
     def needsGtf = samples.any { sample -> sample[2] }
     if (needsGtf && !params.gtf) {
         error "--gtf is required when a row has fragments: it places the transcription start sites"
     }
-    def gtf = needsGtf ? file(params.gtf, checkIfExists: true) : []
-
-    CELL_QC(channel.fromList(samples), gtf, file(params.cell_thresholds, checkIfExists: true))
+    return needsGtf ? file(params.gtf, checkIfExists: true) : []
 }
 
-workflow TEMPOSEQ_ENTRY {
-    main:
-    def rows = readSamplesheet(['sample', 'fastq_1'])
-    checkNames(rows, 'sample', false)
-
-    // Rows sharing a sample are its lanes, kept in row order.
+// One entry per sample: [meta, fastqs]. Rows sharing a sample are its lanes, kept in row order,
+// because that is the order FASTP concatenates them in.
+def temposeqLanes(List rows) {
     def lanes = [:]
     rows.each { row ->
         if (!(row.fastq_1 ==~ /.+\.f(ast)?q\.gz/)) {
@@ -97,7 +94,36 @@ workflow TEMPOSEQ_ENTRY {
         }
         lanes.get(row.sample, []) << samplesheetPath(row.fastq_1, "fastq_1 for ${row.sample}")
     }
-    def ch_reads = channel.fromList(lanes.collect { sample, fastqs -> [[id: sample], fastqs] })
+    return lanes.collect { sample, fastqs -> [[id: sample], fastqs] }
+}
+
+// Each row's path, staged as it is given.
+def reportPaths(List rows) {
+    return rows.collect { row ->
+        def path = samplesheetPath(row.path, "path for ${row.name}")
+        // MultiQC reads an earlier report only through multiqc.parquet, which it writes from 1.29 on.
+        if (path.isDirectory() && !path.resolve('multiqc.parquet').exists()) {
+            log.warn "${row.name}: ${row.path} has no multiqc.parquet; MultiQC data from before 1.29 adds nothing to the report"
+        }
+        path
+    }
+}
+
+workflow CELL_QC_ENTRY {
+    main:
+    def rows = readSamplesheet(['sample', 'assay', 'matrix', 'fragments'])
+    checkNames(rows, 'sample', true)
+
+    def samples = cellQcSamples(rows)
+    CELL_QC(channel.fromList(samples), cellQcGtf(samples), file(params.cell_thresholds, checkIfExists: true))
+}
+
+workflow TEMPOSEQ_ENTRY {
+    main:
+    def rows = readSamplesheet(['sample', 'fastq_1'])
+    checkNames(rows, 'sample', false)
+
+    def ch_reads = channel.fromList(temposeqLanes(rows))
 
     PROBE_INDEX(file(params.probe_manifest, checkIfExists: true))
     FASTP(ch_reads)
@@ -114,16 +140,7 @@ workflow REPORT_ENTRY {
     def rows = readSamplesheet(['name', 'path'])
     checkNames(rows, 'name', true)
 
-    def paths = rows.collect { row ->
-        def path = samplesheetPath(row.path, "path for ${row.name}")
-        // MultiQC reads an earlier report only through multiqc.parquet, which it writes from 1.29 on.
-        if (path.isDirectory() && !path.resolve('multiqc.parquet').exists()) {
-            log.warn "${row.name}: ${row.path} has no multiqc.parquet; MultiQC data from before 1.29 adds nothing to the report"
-        }
-        path
-    }
-
-    MULTIQC_REPORT(rows.collect { row -> row.name }, paths, file(params.multiqc_config, checkIfExists: true))
+    MULTIQC_REPORT(rows.collect { row -> row.name }, reportPaths(rows), file(params.multiqc_config, checkIfExists: true))
 }
 
 workflow {

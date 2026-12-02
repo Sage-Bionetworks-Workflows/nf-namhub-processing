@@ -1,0 +1,12 @@
+# Thresholds for the fixtures in this directory. EPA's own values are in
+# thresholds/epa-httr.yml and are calibrated on a 21,111-probe panel; a 20-probe fixture misses
+# every read-count floor among them, so no sample could ever come out OK. Only min_n_reads_mapd
+# differs from EPA's: reference_panel_size is kept so the panel scaling is exercised as written.
+min_mapd_frac: 0.5
+min_n_reads_mapd: 500
+min_n_sig80: 1000
+min_n_cov5: 5000
+max_top10_prop: 0.1
+max_gini_coef: 0.95
+reference_panel_size: 21111
+qc_flags: LOW_MAPD_FRAC,LOW_READS,LOW_NSIG80,LOW_NCOV5,HIGH_GINI

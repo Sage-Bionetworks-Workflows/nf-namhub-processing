@@ -13,8 +13,121 @@
 #
 # Science params mirror params/*.yml. When they change, change both.
 #
-# cell_qc, report and scdownstream have no entry: their samplesheets point at earlier runs'
-# outputs on the workspace bucket rather than at Synapse, so they are launched by hand.
+# cell_qc, report and scdownstream have no entry: their samplesheets address earlier runs'
+# outputs directly rather than through a samplesheet in Synapse, so they are launched by hand.
+#
+# The factory writes to outputs/<output_prefix>_<samplesheet_id>_<run_number>/, not to
+# outputs/<output_prefix>/ as a manual launch does. A conversion run moved to the factory
+# therefore changes where its FASTQs land, and the samplesheets that read them need the new
+# paths.
+
+namhub_processing_sra2fastq_gse195688:
+  synapse_conn_id: SYNAPSE_ORCA_SERVICE_ACCOUNT_CONN
+  tower_conn_id: COMPLEMENTAIRE_PROJECT_TOWER_CONN
+  aws_conn_id: AWS_TOWER_PROD_S3_CONN
+  tower_spot_compute_env_type: spot
+  tower_ondemand_compute_env_type: ondemand
+  samplesheet_id: syn00000000                          # samplesheets/sra2fastq_gse195688.csv
+  samplesheet_name: sra2fastq_gse195688.csv
+  output_folder_id: syn00000000                        # Synapse folder the FASTQs are indexed into
+  bucket_name: complementaire-project-tower-bucket
+  staging_key: samplesheets/namhub-processing/sra2fastq_gse195688/
+  output_prefix: sra2fastq_gse195688
+  pipeline: Sage-Bionetworks-Workflows/nf-sra2fastq
+  revision: "main"                                     # CHECK: pin to a release tag once one exists
+  nxf_ver: "25.10.4"                                   # nf-sra2fastq needs >= 25.10.4
+  run_number: 1
+  use_record_set: false
+  curation_task_id: ""
+  record_set_id: ""
+  # ATAC pair and the four RNA lanes; fills atacseq.csv and rnaseq.csv
+  # The factory reads fastq syn IDs from the samplesheet to attach provenance. A conversion
+  # samplesheet holds SRA URIs instead, so each FASTQ's provenance has to name its run accession.
+  # CHECK whether the factory can do that, or whether these runs stay manual.
+  provenance:
+    object_uri_contains: .fastq.gz
+  params: {}
+
+namhub_processing_sra2fastq_gse267139:
+  synapse_conn_id: SYNAPSE_ORCA_SERVICE_ACCOUNT_CONN
+  tower_conn_id: COMPLEMENTAIRE_PROJECT_TOWER_CONN
+  aws_conn_id: AWS_TOWER_PROD_S3_CONN
+  tower_spot_compute_env_type: spot
+  tower_ondemand_compute_env_type: ondemand
+  samplesheet_id: syn00000000                          # samplesheets/sra2fastq_gse267139.csv
+  samplesheet_name: sra2fastq_gse267139.csv
+  output_folder_id: syn00000000                        # Synapse folder the FASTQs are indexed into
+  bucket_name: complementaire-project-tower-bucket
+  staging_key: samplesheets/namhub-processing/sra2fastq_gse267139/
+  output_prefix: sra2fastq_gse267139
+  pipeline: Sage-Bionetworks-Workflows/nf-sra2fastq
+  revision: "main"                                     # CHECK: pin to a release tag once one exists
+  nxf_ver: "25.10.4"                                   # nf-sra2fastq needs >= 25.10.4
+  run_number: 1
+  use_record_set: false
+  curation_task_id: ""
+  record_set_id: ""
+  # the scRNA-seq library; fills scrnaseq.csv
+  # The factory reads fastq syn IDs from the samplesheet to attach provenance. A conversion
+  # samplesheet holds SRA URIs instead, so each FASTQ's provenance has to name its run accession.
+  # CHECK whether the factory can do that, or whether these runs stay manual.
+  provenance:
+    object_uri_contains: .fastq.gz
+  params: {}
+
+namhub_processing_sra2fastq_gse260926:
+  synapse_conn_id: SYNAPSE_ORCA_SERVICE_ACCOUNT_CONN
+  tower_conn_id: COMPLEMENTAIRE_PROJECT_TOWER_CONN
+  aws_conn_id: AWS_TOWER_PROD_S3_CONN
+  tower_spot_compute_env_type: spot
+  tower_ondemand_compute_env_type: ondemand
+  samplesheet_id: syn00000000                          # samplesheets/sra2fastq_gse260926.csv
+  samplesheet_name: sra2fastq_gse260926.csv
+  output_folder_id: syn00000000                        # Synapse folder the FASTQs are indexed into
+  bucket_name: complementaire-project-tower-bucket
+  staging_key: samplesheets/namhub-processing/sra2fastq_gse260926/
+  output_prefix: sra2fastq_gse260926
+  pipeline: Sage-Bionetworks-Workflows/nf-sra2fastq
+  revision: "main"                                     # CHECK: pin to a release tag once one exists
+  nxf_ver: "25.10.4"                                   # nf-sra2fastq needs >= 25.10.4
+  run_number: 1
+  use_record_set: false
+  curation_task_id: ""
+  record_set_id: ""
+  # the Multiome GEX and ATAC libraries; fills scrnaseq_arc.csv
+  # The factory reads fastq syn IDs from the samplesheet to attach provenance. A conversion
+  # samplesheet holds SRA URIs instead, so each FASTQ's provenance has to name its run accession.
+  # CHECK whether the factory can do that, or whether these runs stay manual.
+  provenance:
+    object_uri_contains: .fastq.gz
+  params: {}
+
+namhub_processing_sra2fastq_gse268877:
+  synapse_conn_id: SYNAPSE_ORCA_SERVICE_ACCOUNT_CONN
+  tower_conn_id: COMPLEMENTAIRE_PROJECT_TOWER_CONN
+  aws_conn_id: AWS_TOWER_PROD_S3_CONN
+  tower_spot_compute_env_type: spot
+  tower_ondemand_compute_env_type: ondemand
+  samplesheet_id: syn00000000                          # samplesheets/sra2fastq_gse268877.csv
+  samplesheet_name: sra2fastq_gse268877.csv
+  output_folder_id: syn00000000                        # Synapse folder the FASTQs are indexed into
+  bucket_name: complementaire-project-tower-bucket
+  staging_key: samplesheets/namhub-processing/sra2fastq_gse268877/
+  output_prefix: sra2fastq_gse268877
+  pipeline: Sage-Bionetworks-Workflows/nf-sra2fastq
+  revision: "main"                                     # CHECK: pin to a release tag once one exists
+  nxf_ver: "25.10.4"                                   # nf-sra2fastq needs >= 25.10.4
+  run_number: 1
+  use_record_set: false
+  curation_task_id: ""
+  record_set_id: ""
+  # three TempO-Seq samples, two lanes each; fills temposeq.csv
+  # The factory reads fastq syn IDs from the samplesheet to attach provenance. A conversion
+  # samplesheet holds SRA URIs instead, so each FASTQ's provenance has to name its run accession.
+  # CHECK whether the factory can do that, or whether these runs stay manual.
+  provenance:
+    object_uri_contains: .fastq.gz
+  params: {}
 
 namhub_processing_rnaseq:
   synapse_conn_id: SYNAPSE_ORCA_SERVICE_ACCOUNT_CONN
@@ -110,7 +223,9 @@ namhub_processing_scrnaseq:
     aligner: cellranger
     protocol: "10XV3"
     genome: "GRCh38"
-    cellranger_index: s3://complementaire-project-tower-bucket/reference/10x_references/refdata-gex-GRCh38-2020-A
+    # NTAP's copy, read in place. See params/scrnaseq.yml for the fallback if cross-account
+    # read is refused.
+    cellranger_index: s3://ntap-add5-project-tower-bucket/reference/10x_references/refdata-gex-GRCh38-2020-A
     skip_cellbender: false
 
 namhub_processing_multiome:
