@@ -1,2 +1,2 @@
-sample,sra,library,lane
-SRR28982099,s3://sra-pub-run-odp/sra/SRR28982099/SRR28982099,E59_EP,1
+sample,sra,library,lane,reads
+SRR28982099,s3://sra-pub-run-odp/sra/SRR28982099/SRR28982099,E59_EP,1,"I1,R1,R2"

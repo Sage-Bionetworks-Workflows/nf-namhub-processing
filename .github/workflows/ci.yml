@@ -1,28 +1,30 @@
-# Stub-runs each entry on the test profile, runs the nf-test suite, and runs the pre-commit hooks.
+# Runs on every pull request, and not again on the merge to main that follows: stub-runs each entry
+# on the test profile, runs the nf-test suite, and runs the pre-commit hooks.
 # The stub runs check the wiring: stub blocks only create empty files, so no container is pulled.
 # The nf-test suite checks the samplesheet validation in main.nf and the metrics bin/ computes.
 name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
 
 jobs:
   stub:
-    name: stub run (${{ matrix.entry }})
+    name: stub runs
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        entry: [cell_qc, temposeq, report]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: nf-core/setup-nextflow@893c28b667aedeba26e37f296d260ccc5bc4d914  # v3.0.1
         with:
           version: "25.10.4"
-      - name: Stub run
-        run: nextflow run main.nf -stub -profile test --entry ${{ matrix.entry }} --outdir results -ansi-log false
+      # One step per entry, each run even when an earlier one fails, so the log names every broken entry.
+      - name: Stub run (cell_qc)
+        run: nextflow run main.nf -stub -profile test --entry cell_qc --outdir results/cell_qc -ansi-log false
+      - name: Stub run (temposeq)
+        if: ${{ !cancelled() }}
+        run: nextflow run main.nf -stub -profile test --entry temposeq --outdir results/temposeq -ansi-log false
+      - name: Stub run (report)
+        if: ${{ !cancelled() }}
+        run: nextflow run main.nf -stub -profile test --entry report --outdir results/report -ansi-log false
 
   nf-test:
     name: nf-test
