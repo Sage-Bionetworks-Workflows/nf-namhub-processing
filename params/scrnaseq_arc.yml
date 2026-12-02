@@ -6,13 +6,13 @@
 #
 # The samplesheet has a different shape from the GEX one, and Cell Ranger ARC reads each library's
 # name and each file's read identity from the file name, which the conversion run sets; see
-# samplesheets/scrnaseq_arc.csv and README.md.
+# samplesheets/scrnaseq_arc.csv and running.md.
 #
-# `input` and `outdir` are not here: the launcher supplies them (README.md, and the
+# `input` and `outdir` are not here: the launcher supplies them (running.md, and the
 # `namhub_processing_multiome` entry in orca-recipes/namhub_processing_configs.yaml).
 
 aligner: cellrangerarc
 
 # The ARC reference goes through the same cellranger_index parameter. No Sage workspace has a copy,
-# so unlike the GEX build this one is unpacked onto the workspace bucket; README.md says from where.
+# so unlike the GEX build this one is unpacked onto the workspace bucket; running.md says from where.
 cellranger_index: s3://complementaire-project-tower-bucket/reference/10x_references/refdata-cellranger-arc-GRCh38-2020-A-2.0.0

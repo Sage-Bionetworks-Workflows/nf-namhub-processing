@@ -5,8 +5,8 @@ different. The question behind it: **how much of the QC one submitting lab (BWH)
 be reproduced with pipelines Sage already runs, with nf-core, or with other existing tools?** This
 plan covers that pipeline configuration and its glue, run on Sage's Seqera Platform: smoke-tested
 on nf-core test profiles, then run on the lab's full public human data, staged from Synapse.
-Comparing those runs against the lab's published numbers is a separate effort; this plan specifies
-those comparisons and does not run them. Every
+Comparing those runs against the lab's published numbers is a separate effort and not part of this
+plan. Every
 choice favors an existing component over new code, and the new code it does ask for is small and
 named.
 
@@ -71,7 +71,7 @@ task at 128 GB and 32 CPUs, which covers STAR on the full genome and Cell Ranger
   bucket paths. The `cell_qc` and `report` entries read earlier runs' outputs instead.
 - **Launch.** By hand from the Launchpad or `tw launch` first, then from an `orca-recipes`
   DAG-factory entry, which runs SYNSTAGE, the pipeline, synindex and provenance in one DAG.
-  README.md has the steps.
+  running.md has the steps.
 
 ## Development data
 
@@ -109,7 +109,6 @@ Ranger ARC path parses.
   in the lab's recipes (from the memo tables), saying which component covers it, and whether by
   design it *matches* (same tool and settings), *approximates* (different tool, same intent), is
   *not covered*, or is *added* (a step the lab did not do). Each phase fills in its rows.
-- **`validation.md`**: the spec for the separate comparison effort (see the end of this plan).
 
 ## Repository layout this plan produces
 
@@ -161,8 +160,8 @@ is recorded as *not covered*; the lab did not do it either (see the optional ste
 
 1. **Run** `nf-core/rnaseq -r 3.26.0` on the default STAR+Salmon route with
    `--extra_salmon_quant_args '--gcBias --validateMappings --numBootstraps 100'`, the Incoming E
-   flags. This is the route Sage runs and the one the lab's timecourse batch ran; its `quant.sf`
-   is what the validation compares. Run on the test profile, then on the Incoming E RNA library.
+   flags. This is the route Sage runs and the one the lab's timecourse batch ran. Run on the
+   test profile, then on the Incoming E RNA library.
 
 Acceptance: the pipeline's MultiQC on the full library. Bulk samples get metrics and no pass or fail;
 the lab's only bulk gate was RIN, which is not in the reads.
@@ -209,7 +208,7 @@ exercises that path, so it is not built.
    custom-content TSVs and the ARC `summary.csv`. MultiQC's
    own software-versions section records what was run; the threshold TSVs carry assay and
    cells in and out, so there is no separate metadata table.
-2. Finish the coverage table and write `validation.md`.
+2. Finish the coverage table.
 3. **Optional stretch, after everything else is accepted:** doublet annotation on the scRNA-seq
    library with `nf-core/scdownstream`, pinned to a named dev commit, fed the Cell Ranger
    filtered h5 through a hand-written samplesheet with `ambient_correction` off, `doublet_detection
@@ -219,7 +218,7 @@ exercises that path, so it is not built.
    depends on it; if it does not run at the pinned commit, it stays *not covered*.
 
 Acceptance: one report built from the full-data runs with every assay section present, plus a
-complete coverage table and `validation.md`.
+complete coverage table.
 
 ### Phase 6: HTTr / TempO-Seq
 
@@ -314,21 +313,6 @@ Acceptance: the `temposeq` entry runs on Seqera on the three staged GSE268877 sa
 - **Concentration-response modeling.** House et al. and TAMU's workflow papers both continue into
   points of departure. That is analysis past QC and is out of scope with everything else.
 
-## Validation, specified here and run separately
-
-`validation.md` gives the comparison effort its targets. Each compares a full-data run from
-phases 1 to 6 against the lab's deposits; the comparisons are not built or run in this plan. The reference mismatch
-(the lab ran GRCh37/hg19 for the bulk recipes; Sage's default is GRCh38) is the first thing that
-effort must decide, and `validation.md` says so.
-
-| Assay | Full-data source | Compare against |
-|---|---|---|
-| Bulk RNA-seq | GSE260927 if it deposits `quant.sf` (not yet checked); otherwise GSE195688 | Per-sample TPM correlation, or gene-level correlation against the series normalized counts |
-| Bulk ATAC-seq | GSE195688 human ATAC | Deposited narrowPeak and pooled IDR BEDs: peak overlap |
-| scRNA-seq | GSE267139 | Deposited Cell Ranger matrices: called-barcode overlap, per-cell UMI correlation |
-| Multiome | GSE260926 E59 and E72 | Supplemental Dataset 10 ARC metrics; post-filter nuclei 5,056 and 13,734 |
-| TempO-Seq | GSE268877, and GSE300171 (human subset) for the QC comparison | Deposited `normcounts.csv`: gene-level count correlation. GSE300171 also deposits `qc_hash_human`, the list of samples TAMU passed — the only center deposit anywhere that allows a QC *decision* to be compared, not just a count matrix |
-
 ## Decisions
 
 All made by the maintainer. None open.
@@ -361,7 +345,7 @@ nf-namhub-processing/
   samplesheets/sra2fastq_<accession>.csv           one per source accession, for the conversion runs
   orca-recipes/namhub_processing_configs.yaml      DAG-factory entries
   thresholds/, multiqc/                            as before
-  plan.md, README.md, validation.md
+  plan.md, README.md, running.md
   LICENSE, .github/, .pre-commit-config.yaml, .gitignore
 ```
 
@@ -385,12 +369,12 @@ Profiles: `docker`, `test` (stub fixtures from `assets/test/`), and `sage` and t
 
 ## Out of scope, on purpose
 
-- Comparisons against published numbers (see Validation).
+- Comparisons against published numbers.
 - Mouse data of any kind.
 - New Airflow DAG code (the entries go into the existing DAG factory), Synapse webhooks or
   CurationTask triggers, and samplesheet generation from Synapse annotations.
 - Pre-pipeline file checks (`py-dcqc`) and the GEO and ENA metadata cross-checks in
-  `sagebio-ada/namhub_qc_scripts`.
+  `Sage-Bionetworks/namhub_qc_scripts`.
 - IDR, which is not in `nf-core/atacseq`. The coverage table records the gap and this plan does not fill it.
 - Mass spectrometry, Visium and spatial, long-read, WGS and WES. Spatial stays out until the
   centers say which platform they are on: sequencing-based and imaging-based spatial need different

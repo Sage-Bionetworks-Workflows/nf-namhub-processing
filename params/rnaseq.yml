@@ -5,10 +5,9 @@
 #   profile:  sage
 #
 # The route Sage runs (`ntap_add5_rnaseq` in orca-recipes) and the one the lab's timecourse batch
-# ran: STAR to a genome BAM, Salmon to quantify against the transcriptome BAM. Its `quant.sf` is
-# what validation.md compares against the lab's deposits.
+# ran: STAR to a genome BAM, Salmon to quantify against the transcriptome BAM.
 #
-# `input` and `outdir` are not here: the launcher supplies them (README.md, and the
+# `input` and `outdir` are not here: the launcher supplies them (running.md, and the
 # `namhub_processing_rnaseq` entry in orca-recipes/namhub_processing_configs.yaml).
 
 aligner: star_salmon

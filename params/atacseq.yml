@@ -9,7 +9,7 @@
 # produce a consensus peak set. That consensus set is this repository's stand-in for the lab's
 # IDR step; IDR itself is not covered.
 #
-# `input` and `outdir` are not here: the launcher supplies them (README.md, and the
+# `input` and `outdir` are not here: the launcher supplies them (running.md, and the
 # `namhub_processing_atacseq` entry in orca-recipes/namhub_processing_configs.yaml).
 
 # The lab used Bowtie2 2.3.2. The pipeline defaults to BWA.
