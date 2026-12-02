@@ -15,10 +15,13 @@
 #   5. Launch: params/<RUN>.yml plus input and outdir, the pinned revision, -profile sage, and the
 #      run's Nextflow config and pre-run script where it has one.
 # Then it prints each launched run's status changes and failed tasks until every run has ended.
+# Each run is recorded in the Synapse `runs` table when it launches, and its status and metrics when
+# it ends (scripts/synapse_tables.py).
 # --dry-run prints the launches instead of uploading and launching, after the checks.
 #
-# Needs tw, with TOWER_ACCESS_TOKEN, TOWER_API_ENDPOINT and TOWER_WORKSPACE_ID set. Runs from any
-# directory; paths resolve against the repository root.
+# Needs tw, with TOWER_ACCESS_TOKEN, TOWER_API_ENDPOINT and TOWER_WORKSPACE_ID set, and uv with
+# Synapse credentials for the tables. Runs from any directory; paths resolve against the repository
+# root.
 
 set -uo pipefail
 
@@ -57,6 +60,14 @@ run_config() {
 }
 
 die() { echo "launch.sh: $*" >&2; exit 1; }
+
+# Records in the Synapse tables; a failure here is reported and does not stop a launch.
+synapse_tables() {
+    local out
+    out=$(uv run --quiet "$REPO/scripts/synapse_tables.py" "$@" 2>&1) \
+        || echo "launch.sh: recording in Synapse failed: synapse_tables.py $1"
+    grep -v -i 'warn' <<<"$out" || true
+}
 
 run_status() { tw runs view -i "$1" 2>/dev/null | awk -F'|' '/ Status /{gsub(/ /,"",$2); print $2}'; }
 failed_tasks() { tw runs view -i "$1" tasks 2>/dev/null | grep -E 'FAILED|ABORTED' | sort; }
@@ -157,6 +168,8 @@ for run in "${RUNS[@]}"; do
     rm -f "$params"
     [[ -n $id ]] || die "$run: launch failed"
     echo "launched $run: $id  https://tower.sagebionetworks.org/orgs/Sage-Bionetworks/workspaces/complementaire-project/watch/$id"
+    synapse_tables launched --run-id "$id" --name "$run" --pipeline "$PIPELINE" --revision "$REVISION" \
+        --outdir "s3://$BUCKET/outputs/$OUTDIR/" --samplesheet "$REPO/samplesheets/$run.csv"
     IDS+=("$id")
 done
 [[ $DRY_RUN == yes ]] && exit 0
@@ -172,7 +185,9 @@ for id in "${IDS[@]}"; do
           [[ -n $f && $f != "$prevfail" ]] && printf 'run %s failed tasks:\n%s\n' "$id" "$f" && prevfail=$f
           sleep 60
       done
-      wait "$w" ) &
+      wait "$w"; rc=$?
+      synapse_tables ended --run-id "$id"
+      exit $rc ) &
     pids+=($!)
 done
 status=0

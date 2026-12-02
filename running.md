@@ -88,6 +88,15 @@ Each name is a run from the table below. For each, the script checks that every 
 
 The samplesheet goes up through Seqera Data Explorer, which writes with the workspace's own AWS credentials; a personal AWS role is refused by the bucket's KMS key. The script needs `tw` and `TOWER_ACCESS_TOKEN`, `TOWER_API_ENDPOINT` and `TOWER_WORKSPACE_ID` in the environment.
 
+### Results in Synapse
+
+Runs and their QC are recorded in the Synapse project [NAMHub processing test](https://www.synapse.org/Synapse:syn78863078), in two tables that `scripts/launch.sh` writes through `scripts/synapse_tables.py`:
+
+- `runs` (syn78863194): one row per Seqera run, added at launch, with its status and end date set when it ends.
+- `metrics` (syn78863197): one row per run, sample and metric, loaded when a run succeeds: MultiQC's general statistics for the nf-core runs, nf-sra2fastq's FASTQ manifest, and the `temposeq` and `cell_qc` tables. `threshold`, `passes` and `lab_value` are there for the lab's and EPA's numbers.
+
+The project's Results wiki page is live queries of both tables, one section per assay; `uv run scripts/synapse_tables.py wiki` writes it. A run launched some other way is recorded with `uv run scripts/synapse_tables.py launched ...` and `... ended --run-id <run ID>`. The script needs Synapse credentials in `~/.synapseConfig` or `SYNAPSE_AUTH_TOKEN`.
+
 ### The runs, in order
 
 | Run | Needs first |
@@ -150,6 +159,7 @@ bin/                                             cell_qc.R, build_probe_ref.sh, 
 conf/macs2_nolambda.config                       the MACS2 override for nf-core/atacseq
 conf/nxf_25.10.4.pre-run.sh                      the pre-run script that sets NXF_VER for Seqera launches
 scripts/launch.sh                                launches runs on Seqera and watches them
+scripts/synapse_tables.py                        records runs and their metrics in Synapse, and writes the Results page
 conf/test.config                                 the stub-run test profile
 assets/test/                                     tiny placeholder inputs for stub runs
 params/<run>.yml                                 Seqera params for each nf-core run and each entry here
