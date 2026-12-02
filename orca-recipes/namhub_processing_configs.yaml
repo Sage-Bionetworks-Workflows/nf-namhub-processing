@@ -34,7 +34,7 @@ namhub_processing_sra2fastq_gse195688:
   staging_key: samplesheets/namhub-processing/sra2fastq_gse195688/
   output_prefix: sra2fastq_gse195688
   pipeline: Sage-Bionetworks-Workflows/nf-sra2fastq
-  revision: "main"                                     # CHECK: pin to a release tag once one exists
+  revision: "v0.2.0"
   nxf_ver: "25.10.4"                                   # nf-sra2fastq needs >= 25.10.4
   run_number: 1
   use_record_set: false
@@ -61,7 +61,7 @@ namhub_processing_sra2fastq_gse267139:
   staging_key: samplesheets/namhub-processing/sra2fastq_gse267139/
   output_prefix: sra2fastq_gse267139
   pipeline: Sage-Bionetworks-Workflows/nf-sra2fastq
-  revision: "main"                                     # CHECK: pin to a release tag once one exists
+  revision: "v0.2.0"
   nxf_ver: "25.10.4"                                   # nf-sra2fastq needs >= 25.10.4
   run_number: 1
   use_record_set: false
@@ -88,7 +88,7 @@ namhub_processing_sra2fastq_gse260926:
   staging_key: samplesheets/namhub-processing/sra2fastq_gse260926/
   output_prefix: sra2fastq_gse260926
   pipeline: Sage-Bionetworks-Workflows/nf-sra2fastq
-  revision: "main"                                     # CHECK: pin to a release tag once one exists
+  revision: "v0.2.0"
   nxf_ver: "25.10.4"                                   # nf-sra2fastq needs >= 25.10.4
   run_number: 1
   use_record_set: false
@@ -115,7 +115,7 @@ namhub_processing_sra2fastq_gse268877:
   staging_key: samplesheets/namhub-processing/sra2fastq_gse268877/
   output_prefix: sra2fastq_gse268877
   pipeline: Sage-Bionetworks-Workflows/nf-sra2fastq
-  revision: "main"                                     # CHECK: pin to a release tag once one exists
+  revision: "v0.2.0"
   nxf_ver: "25.10.4"                                   # nf-sra2fastq needs >= 25.10.4
   run_number: 1
   use_record_set: false
@@ -267,8 +267,9 @@ namhub_processing_temposeq:
   bucket_name: complementaire-project-tower-bucket
   staging_key: samplesheets/namhub-processing/temposeq/
   output_prefix: temposeq
-  pipeline: Sage-Bionetworks-Workflows/nf-namhub-processing   # CHECK: the repository's final organization and name
-  revision: "main"                                     # CHECK: pin to a release tag once one exists
+  pipeline: Sage-Bionetworks-Workflows/nf-namhub-processing
+  revision: "v0.1.0"
+  nxf_ver: "25.10.4"                                   # this repository's nextflow.config sets nextflowVersion '>=25.10.4'
   run_number: 1
   use_record_set: false
   curation_task_id: ""

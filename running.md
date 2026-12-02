@@ -9,7 +9,7 @@ Everything runs in the `complementaire-project` workspace on [Sage's Seqera Plat
 
 | Run | Pipeline and revision | Params | Samplesheet | Inputs from | DAG-factory entry |
 |---|---|---|---|---|---|
-| SRA conversion | `nf-sra2fastq`, `main` | none | `samplesheets/sra2fastq_<accession>.csv` | NCBI's `sra-pub-run-odp`, read in place | `namhub_processing_sra2fastq_<accession>` |
+| SRA conversion | `nf-sra2fastq` v0.2.0 | none | `samplesheets/sra2fastq_<accession>.csv` | NCBI's `sra-pub-run-odp`, read in place | `namhub_processing_sra2fastq_<accession>` |
 | Bulk RNA-seq | `nf-core/rnaseq` 3.26.0 | `params/rnaseq.yml` | `samplesheets/rnaseq.csv` | the converted FASTQs | `namhub_processing_rnaseq` |
 | Bulk ATAC-seq | `nf-core/atacseq` 2.1.2, plus `conf/macs2_nolambda.config` | `params/atacseq.yml` | `samplesheets/atacseq.csv` | the converted FASTQs | `namhub_processing_atacseq` |
 | scRNA-seq | `nf-core/scrnaseq` 4.2.0, `--aligner cellranger` | `params/scrnaseq.yml` | `samplesheets/scrnaseq.csv` | the converted FASTQs | `namhub_processing_scrnaseq` |
@@ -52,7 +52,9 @@ One conversion run per accession, each with its own samplesheet:
 
 A conversion samplesheet's `sample` column is the run accession and its `sra` column is the object's S3 URI. The optional `library` and `lane` columns name the 10x library a run belongs to; given them, nf-sra2fastq publishes the run's FASTQs under 10x's `<library>_S1_L00<lane>_<read>_001.fastq.gz` convention instead of the read-index names. A single-read run publishes as `<sample>.fastq.gz`, with no read index.
 
-The `reads` column is left unset throughout. It would declare which read is which, and nf-sra2fastq otherwise infers that from read length. For 10x v3 the inference can be ambiguous, and the pipeline stops rather than guess, which is the failure worth having: a mislabeled barcode read produces a plausible, wrong count matrix.
+The `reads` column declares which read is which. It is set only on `sra2fastq_gse267139.csv`, where it has to be: that run's barcode read was sequenced to 150 bp, so the SRA types it biological alongside the cDNA read and no length tells the two apart. Everywhere else nf-sra2fastq infers the labels from each read's length and type, and stops rather than guess when the layout does not resolve, which is the failure worth having: a mislabeled barcode read produces a plausible, wrong count matrix.
+
+The layout a run records is what the inference reads, and it is worth checking before a launch rather than after one. `vdb-dump -R 1 -C READ_LEN,READ_TYPE <accession>` prints it, which is the call nf-sra2fastq's `SRA_STAT` makes.
 
 What each pipeline samplesheet draws on:
 
@@ -94,7 +96,7 @@ aws s3 cp samplesheets/sra2fastq_$GSE.csv $BUCKET/samplesheets/namhub-processing
 printf 'input: %s\noutdir: %s\n' \
     "$BUCKET/samplesheets/namhub-processing/sra2fastq_$GSE/sra2fastq_$GSE.csv" \
     "$BUCKET/outputs/sra2fastq_$GSE/" \
-  | tw launch https://github.com/Sage-Bionetworks-Workflows/nf-sra2fastq --revision main \
+  | tw launch https://github.com/Sage-Bionetworks-Workflows/nf-sra2fastq --revision v0.2.0 \
       --profile sage --params-file -
 ```
 
@@ -133,9 +135,9 @@ printf 'outdir: %s\n' "$BUCKET/test/atacseq" \
 | atacseq | `https://github.com/nf-core/atacseq`, `2.1.2` | `atacseq_GRCh38/` | as above |
 | scrnaseq | `https://github.com/nf-core/scrnaseq`, `4.2.0` | `scrnaseq_GRCh38/` | `--profile test,sage`, with `aligner: cellranger` added to the params |
 | scrnaseq_arc | `https://github.com/nf-core/scrnaseq`, `4.2.0` | `multiome_GRCh38/` | `--profile test,sage`, with the inputs the pipeline's own ARC test uses: `aligner: cellrangerarc`, `input: https://raw.githubusercontent.com/nf-core/scrnaseq/4.2.0/assets/cellrangerarc_samplesheet.csv`, `fasta: https://raw.githubusercontent.com/nf-core/test-datasets/modules/data/genomics/homo_sapiens/genome/chr21/sequence/genome.fasta`, `gtf: https://raw.githubusercontent.com/nf-core/test-datasets/modules/data/genomics/homo_sapiens/genome/chr21/sequence/chr21_gencode.gtf`, `protocol: auto`, `skip_cellbender: true` |
-| temposeq | `https://github.com/Sage-Bionetworks-Workflows/nf-namhub-processing`, `main` | `temposeq/` | `--profile test,sage --stub-run`, `entry: temposeq` and `outdir` |
-| cell_qc | `https://github.com/Sage-Bionetworks-Workflows/nf-namhub-processing`, `main` | `cell_qc/` | `--profile test,sage --stub-run`, `entry: cell_qc` and `outdir` |
-| report | `https://github.com/Sage-Bionetworks-Workflows/nf-namhub-processing`, `main` | `report/` | `--profile test,sage --stub-run`, `entry: report` and `outdir` |
+| temposeq | `https://github.com/Sage-Bionetworks-Workflows/nf-namhub-processing`, `v0.1.0` | `temposeq/` | `--profile test,sage --stub-run`, `entry: temposeq` and `outdir` |
+| cell_qc | `https://github.com/Sage-Bionetworks-Workflows/nf-namhub-processing`, `v0.1.0` | `cell_qc/` | `--profile test,sage --stub-run`, `entry: cell_qc` and `outdir` |
+| report | `https://github.com/Sage-Bionetworks-Workflows/nf-namhub-processing`, `v0.1.0` | `report/` | `--profile test,sage --stub-run`, `entry: report` and `outdir` |
 | scdownstream | `https://github.com/nf-core/scdownstream`, `9b46a2b66047781886d7b2f33dba63f586054872` | `scdownstream/` | `--profile test,sage`, `outdir` only |
 
 This repository's pipeline is launched from its GitHub URL. Each `params/<entry>.yml` names its entry. Its `test` profile is a stub fixture: with `--stub-run` it checks the wiring and the workspace, not the science. `cell_qc`, `report` and `scdownstream` need no conversion of their own: they address earlier runs' outputs, so they skip step 1. Run them after the runs they read: `cell_qc` after scrnaseq and scrnaseq_arc, `scdownstream` after scrnaseq, and `report` last.
