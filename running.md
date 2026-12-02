@@ -87,6 +87,8 @@ BUCKET=s3://complementaire-project-tower-bucket
 
 Launches go to the workspace's primary compute environment; add `--compute-env <name>` to choose another.
 
+That compute environment runs Nextflow 25.10.2. nf-sra2fastq and this repository's pipeline need 25.10.4, so their launches add `--pre-run conf/nxf_25.10.4.pre-run.sh`, which sets `NXF_VER`; nf-sra2fastq stops without it. The DAG-factory entries set it through `nxf_ver`.
+
 **1. Convert the source runs.** One launch per accession, reading the `.sra` objects where they sit. Its `outdir` is the path the downstream samplesheets already name.
 
 ```bash
@@ -97,7 +99,7 @@ printf 'input: %s\noutdir: %s\n' \
     "$BUCKET/samplesheets/namhub-processing/sra2fastq_$GSE/sra2fastq_$GSE.csv" \
     "$BUCKET/outputs/sra2fastq_$GSE/" \
   | tw launch https://github.com/Sage-Bionetworks-Workflows/nf-sra2fastq --revision v0.2.0 \
-      --profile sage --params-file -
+      --profile sage --pre-run conf/nxf_25.10.4.pre-run.sh --params-file -
 ```
 
 The FASTQs land in `$BUCKET/outputs/sra2fastq_$GSE/fastq/`, with a manifest of each one's read length, MD5 and size beside them. A run whose FASTQs fail their checks publishes nothing, so a missing file is a failed conversion rather than a silent truncation. Index the FASTQs into Synapse once they are there, with `entry: synindex` on `nf-synapse` and the Synapse folder as `parent_id`.
@@ -151,6 +153,7 @@ The same three steps in the Seqera web UI, in the `complementaire-project` works
 - **Pipeline parameters**: the contents of `params/<run>.yml`, with `input` and `outdir` lines added. For a conversion run, the two lines of step 1.
 - **Nextflow config**, under the advanced settings: for atacseq only, the contents of `conf/macs2_nolambda.config`.
 - **Secrets**: `SYNAPSE_AUTH_TOKEN` for synindex.
+- **Pre-run script**, under the advanced settings: for nf-sra2fastq and this repository's entries, `export NXF_VER=25.10.4`.
 - **Stub run**: on, for the test run of this repository's entries.
 
 ### Handing over to the DAG factory
@@ -171,6 +174,7 @@ main.nf, nextflow.config, nextflow_schema.json   this repository's pipeline: cel
 modules/local/<process>/main.nf                  one process each
 bin/                                             cell_qc.R, build_probe_ref.sh, temposeq_count.sh, temposeq_qc.R
 conf/macs2_nolambda.config                       the MACS2 override for nf-core/atacseq
+conf/nxf_25.10.4.pre-run.sh                      the pre-run script that sets NXF_VER for Seqera launches
 conf/test.config                                 the stub-run test profile
 assets/test/                                     tiny placeholder inputs for stub runs
 params/<run>.yml                                 Seqera params for each nf-core run and each entry here
