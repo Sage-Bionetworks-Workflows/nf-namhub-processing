@@ -84,7 +84,9 @@ scripts/launch.sh sra2fastq_gse267139
 scripts/launch.sh --after <conversion run ID> scrnaseq
 ```
 
-Each name is a run from the table below. For each, the script checks that every file on the workspace bucket its samplesheet names exists, refuses a run whose name is already submitted or running, uploads `samplesheets/<run>.csv` to `s3://complementaire-project-tower-bucket/samplesheets/namhub-processing/<run>/`, and launches the pipeline at its pinned revision under `-profile sage`, with `params/<run>.yml` plus `input` and `outdir`. It then prints each run's status changes and failed tasks until every run has ended. `--after <run ID>` waits for that Seqera run to succeed before checking or launching anything, which is how a pipeline follows the conversion that feeds it. `--dry-run` runs the checks and prints the launches without making them.
+Each name is a run from the table below. For each, the script checks that every file on the workspace bucket its samplesheet names exists, refuses a run whose name is already submitted or running, uploads `samplesheets/<run>.csv` to `s3://complementaire-project-tower-bucket/samplesheets/namhub-processing/<run>/`, and launches the pipeline at its pinned revision under `-profile sage`, with `params/<run>.yml` plus `input` and `outdir`, and `conf/retries.config` ahead of any Nextflow config of the run's own. It then prints each run's status changes and failed tasks until every run has ended. `--after <run ID>` waits for that Seqera run to succeed before checking or launching anything, which is how a pipeline follows the conversion that feeds it. `--dry-run` runs the checks and prints the launches without making them.
+
+`conf/retries.config` keeps the `sage` profile's task sizes and its larger retries for a task that was killed or crashed (the exit codes in the profile's `exit_status_scaling`), and stops the run on any other failure rather than repeating it five times.
 
 The samplesheet goes up through Seqera Data Explorer, which writes with the workspace's own AWS credentials; a personal AWS role is refused by the bucket's KMS key. The script needs `tw` and `TOWER_ACCESS_TOKEN`, `TOWER_API_ENDPOINT` and `TOWER_WORKSPACE_ID` in the environment.
 
@@ -121,20 +123,20 @@ The same launch in the Seqera web UI, in the `complementaire-project` workspace:
 
 | Run | Pipeline | Revision | `outdir` | Nextflow config | Pre-run script |
 |---|---|---|---|---|---|
-| `sra2fastq_<accession>` | `https://github.com/Sage-Bionetworks-Workflows/nf-sra2fastq` | `v0.2.0` | `outputs/sra2fastq_<accession>/` | none | `export NXF_VER=25.10.4` |
-| `rnaseq` | `https://github.com/nf-core/rnaseq` | `3.26.0` | `outputs/rnaseq_GRCh38/` | none | none |
-| `atacseq` | `https://github.com/nf-core/atacseq` | `2.1.2` | `outputs/atacseq_GRCh38/` | `conf/macs2_nolambda.config` | none |
-| `scrnaseq` | `https://github.com/nf-core/scrnaseq` | `4.2.0` | `outputs/scrnaseq_GRCh38/` | none | none |
-| `scrnaseq_arc` | `https://github.com/nf-core/scrnaseq` | `4.2.0` | `outputs/multiome_GRCh38/` | none | none |
-| `temposeq`, `cell_qc`, `report` | `https://github.com/Sage-Bionetworks-Workflows/nf-namhub-processing` | `v0.1.0` | `outputs/<run>/` | none | `export NXF_VER=25.10.4` |
-| `scdownstream` | `https://github.com/nf-core/scdownstream` | `9b46a2b66047781886d7b2f33dba63f586054872` | `outputs/scdownstream/` | none | none |
+| `sra2fastq_<accession>` | `https://github.com/Sage-Bionetworks-Workflows/nf-sra2fastq` | `v0.2.0` | `outputs/sra2fastq_<accession>/` | `conf/retries.config` | `export NXF_VER=25.10.4` |
+| `rnaseq` | `https://github.com/nf-core/rnaseq` | `3.26.0` | `outputs/rnaseq_GRCh38/` | `conf/retries.config` | none |
+| `atacseq` | `https://github.com/nf-core/atacseq` | `2.1.2` | `outputs/atacseq_GRCh38/` | `conf/retries.config`, then `conf/macs2_nolambda.config` | none |
+| `scrnaseq` | `https://github.com/nf-core/scrnaseq` | `4.2.0` | `outputs/scrnaseq_GRCh38/` | `conf/retries.config` | none |
+| `scrnaseq_arc` | `https://github.com/nf-core/scrnaseq` | `4.2.0` | `outputs/multiome_GRCh38/` | `conf/retries.config` | none |
+| `temposeq`, `cell_qc`, `report` | `https://github.com/Sage-Bionetworks-Workflows/nf-namhub-processing` | `v0.1.0` | `outputs/<run>/` | `conf/retries.config` | `export NXF_VER=25.10.4` |
+| `scdownstream` | `https://github.com/nf-core/scdownstream` | `9b46a2b66047781886d7b2f33dba63f586054872` | `outputs/scdownstream/` | `conf/retries.config` | none |
 
 Every `outdir` is under `s3://complementaire-project-tower-bucket/`. The compute environment runs Nextflow 25.10.2, which nf-sra2fastq refuses; the pre-run script sets 25.10.4.
 
 - **Samplesheet**: upload `samplesheets/<run>.csv` in Data Explorer, to `complementaire-project-tower-bucket` under `samplesheets/namhub-processing/<run>/`.
 - **Config profiles**: `sage`.
 - **Pipeline parameters**: the contents of `params/<run>.yml`, if the run has one, plus `input: s3://complementaire-project-tower-bucket/samplesheets/namhub-processing/<run>/<run>.csv` and `outdir` from the table.
-- **Nextflow config**, under the advanced settings: the file named in the table.
+- **Nextflow config**, under the advanced settings: the contents of the files named in the table, in that order.
 - **Pre-run script**, under the advanced settings: as in the table.
 
 A pipeline's test profile runs with **Config profiles** `test,sage` and only `outdir` set; this repository's entries take `entry` as well and run with **Stub run** on, because their `test` profile is a stub fixture.
@@ -158,6 +160,7 @@ modules/local/<process>/main.nf                  one process each
 bin/                                             cell_qc.R, build_probe_ref.sh, temposeq_count.sh, temposeq_qc.R
 conf/macs2_nolambda.config                       the MACS2 override for nf-core/atacseq
 conf/nxf_25.10.4.pre-run.sh                      the pre-run script that sets NXF_VER for Seqera launches
+conf/retries.config                              retries only killed or crashed tasks, on every launch
 scripts/launch.sh                                launches runs on Seqera and watches them
 scripts/synapse_tables.py                        records runs and their metrics in Synapse, and writes the Results page
 conf/test.config                                 the stub-run test profile

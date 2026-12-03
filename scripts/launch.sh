@@ -12,8 +12,9 @@
 #   3. Refuse to launch if a run of the same name is already submitted or running.
 #   4. Upload samplesheets/<RUN>.csv to s3://<bucket>/samplesheets/namhub-processing/<RUN>/ through
 #      Seqera Data Explorer, which writes with the workspace's AWS credentials.
-#   5. Launch: params/<RUN>.yml plus input and outdir, the pinned revision, -profile sage, and the
-#      run's Nextflow config and pre-run script where it has one.
+#   5. Launch: params/<RUN>.yml plus input and outdir, the pinned revision, -profile sage,
+#      conf/retries.config followed by the run's own Nextflow config, and the run's pre-run script
+#      where it has one.
 # Then it prints each launched run's status changes and failed tasks until every run has ended.
 # Each run is recorded in the Synapse `runs` table when it launches, and its status and metrics when
 # it ends (scripts/synapse_tables.py).
@@ -28,6 +29,7 @@ set -uo pipefail
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 BUCKET=complementaire-project-tower-bucket
 PRE_RUN=$REPO/conf/nxf_25.10.4.pre-run.sh
+RETRIES=$REPO/conf/retries.config
 
 # Pipeline, revision, outdir under outputs/, extra Nextflow config, and whether the run needs the
 # Nextflow 25.10.4 pre-run script (the compute environment runs 25.10.2). The DAG-factory entries in
@@ -148,8 +150,10 @@ for run in "${RUNS[@]}"; do
       echo "input: s3://$BUCKET/samplesheets/namhub-processing/$run/$run.csv"
       echo "outdir: s3://$BUCKET/outputs/$OUTDIR/"
     } > "$params"
-    args=(launch "$PIPELINE" --revision "$REVISION" --profile sage --name "$run" --params-file "$params")
-    [[ -n $CONFIG ]] && args+=(--config "$CONFIG")
+    config=$(mktemp)
+    { cat "$RETRIES"; [[ -n $CONFIG ]] && { echo; cat "$CONFIG"; }; } > "$config"
+    args=(launch "$PIPELINE" --revision "$REVISION" --profile sage --name "$run" --params-file "$params"
+          --config "$config")
     [[ $NEEDS_PRE_RUN == yes ]] && args+=(--pre-run "$PRE_RUN")
 
     if [[ $DRY_RUN == yes ]]; then
@@ -157,7 +161,8 @@ for run in "${RUNS[@]}"; do
         echo "upload samplesheets/$run.csv to s3://$BUCKET/samplesheets/namhub-processing/$run/"
         echo "tw ${args[*]}"
         grep -v -e '^ *#' -e '^ *$' "$params" | sed 's/^/    /'
-        rm -f "$params"
+        echo "Nextflow config: conf/retries.config${CONFIG:+, then ${CONFIG#$REPO/}}"
+        rm -f "$params" "$config"
         continue
     fi
 
@@ -165,7 +170,7 @@ for run in "${RUNS[@]}"; do
         --silent "$REPO/samplesheets/$run.csv" >/dev/null 2>&1 \
         || die "$run: uploading the samplesheet failed"
     id=$(tw "${args[@]}" 2>&1 | grep -o 'Workflow [A-Za-z0-9]* submitted' | awk '{print $2}')
-    rm -f "$params"
+    rm -f "$params" "$config"
     [[ -n $id ]] || die "$run: launch failed"
     echo "launched $run: $id  https://tower.sagebionetworks.org/orgs/Sage-Bionetworks/workspaces/complementaire-project/watch/$id"
     synapse_tables launched --run-id "$id" --name "$run" --pipeline "$PIPELINE" --revision "$REVISION" \
