@@ -355,7 +355,9 @@ def results_page(runs_id: str, metrics_id: str) -> tuple[str, list[str]]:
 
     def table(sql: str) -> str:
         queries.append(sql)
-        return "${synapsetable?query=" + quote(sql, safe="") + "&showquery=false&tableonly=true}"
+        # Spaces stay literal: the web client finds the table ID with /from\s+syn\d+/ before decoding.
+        encoded = "".join(c if c.isalnum() or c == " " else quote(c, safe="") for c in sql)
+        return "${synapsetable?query=" + encoded + "&showquery=false&tableonly=true}"
 
     md = f"""Public GEO deposits from two Complement-ARIE Technology Development Centers, run through existing pipelines on Sage's Seqera Platform (workspace `complementaire-project`, `-profile sage`). Each dataset's SRA runs are converted to FASTQ with nf-sra2fastq, then processed by the pipeline for its assay.
 
