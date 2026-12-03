@@ -8,38 +8,47 @@
                                               --outdir S3_URI --samplesheet CSV
     uv run scripts/synapse_tables.py ended --run-id ID
     uv run scripts/synapse_tables.py sync [--wait]
+    uv run scripts/synapse_tables.py refresh
     uv run scripts/synapse_tables.py wiki
 
 Both tables live in the project PROJECT and are created on first use.
 
-`runs` has one row per Seqera run: what ran, on which dataset and samples, its status, and where its
-outputs are. `launched` adds the row; `ended` sets the final status and end date from Seqera and, for a
-run that succeeded, loads its metrics.
+`runs` has one row per Seqera run: what ran, on which dataset and samples, its status, when Seqera
+received and finished it, and where its outputs are. `launched` adds the row; `ended` sets the final
+status and completion time from Seqera and, for a run that succeeded, loads its metrics.
 
 `metrics` is long: one row per sample, metric and run, read from what the run published.
-  - nf-core runs: the general statistics in MultiQC's multiqc_data.json.
+  - nf-core runs: the general statistics in MultiQC's multiqc_data.json, with the MultiQC section
+    each came from as the source (e.g. "MERGED LIB: Picard (filtered)").
   - nf-sra2fastq: manifest/fastq.csv, the read length and size of each FASTQ.
   - temposeq and cell_qc: their *_mqc.tsv tables.
-A run's metrics are replaced whenever they are loaded, so `ended` can be run again.
+Metrics with no value are left out. A run's metrics are replaced whenever they are loaded, so `ended`
+can be run again.
 
 `sync` brings every run in the table that has not ended up to date with Seqera: its current status,
 and for a run that has ended, what `ended` records. With --wait it repeats every ten minutes until
-every run in the table has ended.
+every run in the table has ended. `refresh` does the same for every run in the table, ended or not,
+so a change to how metrics are read reaches runs already recorded.
 
 `wiki` writes the project's Results wiki page: live queries of both tables, one section per assay.
 
-Reads the bucket through Seqera Data Explorer with tw, so it needs the same TOWER_* environment as
-scripts/launch.sh, and Synapse credentials in ~/.synapseConfig or SYNAPSE_AUTH_TOKEN.
+Reads runs from the Seqera API and the bucket through Seqera Data Explorer with tw, so it needs the
+same TOWER_* environment as scripts/launch.sh, and Synapse credentials in ~/.synapseConfig or
+SYNAPSE_AUTH_TOKEN.
 """
 
 import argparse
 import csv
 import datetime as dt
 import json
+import math
+import os
+import re
 import subprocess
 import sys
 import tempfile
 import time
+import urllib.request
 from pathlib import Path
 from urllib.parse import quote
 
@@ -152,11 +161,17 @@ def query(syn: synapseclient.Synapse, sql: str) -> pd.DataFrame:
 
 
 def samples_in(samplesheet: Path) -> str:
+    """The samplesheet's samples in order. With a replicate column (nf-core/atacseq), each replicate
+    is listed under the name the pipeline gives it, <sample>_REP<replicate>."""
     with samplesheet.open(newline="") as f:
-        reader = csv.reader(f)
-        next(reader)
-        seen = dict.fromkeys(row[0] for row in reader if row)
-    return ", ".join(seen)
+        reader = csv.DictReader(f)
+        first = reader.fieldnames[0]
+        names = [
+            f"{row[first]}_REP{row['replicate']}" if row.get("replicate") else row[first]
+            for row in reader
+            if row.get(first)
+        ]
+    return ", ".join(dict.fromkeys(names))
 
 
 def dataset_for(run_name: str) -> str:
@@ -175,22 +190,24 @@ def number(text: str) -> float | None:
 def multiqc_rows(path: Path) -> list[tuple[str, str, str, object]]:
     """(source, sample, metric, value) from MultiQC's general statistics, in either JSON layout:
     a list of {sample: {metric: value}} with a parallel list of headers (MultiQC 1.13 and earlier),
-    or {module: {sample: {metric: value}}} with headers keyed the same way (later versions)."""
+    or {module: {sample: {metric: value}}} with headers keyed the same way (later versions).
+
+    The source is the section's namespace, which tells apart blocks that share sample and metric
+    names, such as nf-core/atacseq's filtered and unfiltered SAMtools stats. Headers cover only the
+    columns MultiQC displays, so the namespace is taken from any header in the block."""
     data = json.loads(path.read_text())
     stats = data.get("report_general_stats_data") or []
     headers = data.get("report_general_stats_headers") or []
-    rows = []
     if isinstance(stats, list):
-        for block, header in zip(stats, headers):
-            for sample, metrics in block.items():
-                for metric, value in metrics.items():
-                    source = (header.get(metric) or {}).get("namespace") or ""
-                    rows.append((source, sample, metric, value))
+        blocks = [(block, header, "") for block, header in zip(stats, headers)]
     else:
-        for module, block in stats.items():
-            for sample, metrics in block.items():
-                for metric, value in metrics.items():
-                    rows.append((module, sample, metric, value))
+        blocks = [(block, headers.get(module) or {}, module) for module, block in stats.items()]
+    rows = []
+    for block, header, fallback in blocks:
+        source = next((h["namespace"] for h in header.values() if h.get("namespace")), fallback)
+        for sample, metrics in block.items():
+            for metric, value in metrics.items():
+                rows.append((source, sample, metric, value))
     return rows
 
 
@@ -239,11 +256,34 @@ def collect_metrics(run_name: str, outdir: str, cred: str) -> list[tuple[str, st
     return []
 
 
+ENDED = {"SUCCEEDED", "FAILED", "CANCELLED", "UNKNOWN"}
+
+
+def seqera_workflow(run_id: str) -> dict:
+    """The run as the Seqera API reports it: status, and submit and complete times."""
+    url = (
+        f"{os.environ['TOWER_API_ENDPOINT'].rstrip('/')}/workflow/{run_id}"
+        f"?workspaceId={os.environ['TOWER_WORKSPACE_ID']}"
+    )
+    request = urllib.request.Request(
+        url, headers={"Authorization": f"Bearer {os.environ['TOWER_ACCESS_TOKEN']}"}
+    )
+    with urllib.request.urlopen(request) as response:
+        return json.load(response)["workflow"]
+
+
+def utc_time(iso: str | None) -> pd.Timestamp:
+    """A Seqera time as a naive UTC timestamp, which synapseclient stores as that instant; Synapse
+    shows it in the viewer's time zone."""
+    return pd.Timestamp(iso).tz_convert(None) if iso else pd.NaT
+
+
 def launched(syn: synapseclient.Synapse, args: argparse.Namespace) -> None:
     runs_id = ensure_table(syn, "runs", RUNS_COLUMNS)
     if not query(syn, f"SELECT seqera_run FROM {runs_id} WHERE seqera_run = '{args.run_id}'").empty:
         print(f"run {args.run_id} is already in the runs table")
         return
+    workflow = seqera_workflow(args.run_id)
     row = {
         "seqera_run": args.run_id,
         "run_name": args.name,
@@ -251,8 +291,8 @@ def launched(syn: synapseclient.Synapse, args: argparse.Namespace) -> None:
         "samples": samples_in(Path(args.samplesheet)),
         "pipeline": args.pipeline,
         "revision": args.revision,
-        "status": "SUBMITTED",
-        "launched": pd.Timestamp(args.date or dt.date.today()),
+        "status": workflow["status"],
+        "launched": utc_time(workflow.get("submit")),
         "ended": pd.NaT,
         "outdir": args.outdir,
         "seqera_url": SEQERA_WATCH + args.run_id,
@@ -261,41 +301,41 @@ def launched(syn: synapseclient.Synapse, args: argparse.Namespace) -> None:
     print(f"recorded run {args.run_id} ({args.name}) in the runs table")
 
 
-ENDED = {"SUCCEEDED", "FAILED", "CANCELLED", "UNKNOWN"}
-
-
-def seqera_status(run_id: str) -> str:
-    return json.loads(tw("-o", "json", "runs", "view", "-i", run_id))["general"]["status"]
-
-
-def set_status(syn: synapseclient.Synapse, runs_id: str, run_id: str, status: str, ended_on) -> pd.Series:
-    """Sets a run's status, and its end date if ended_on is given; returns the run's row."""
+def update_run(syn: synapseclient.Synapse, runs_id: str, workflow: dict) -> pd.Series:
+    """Sets a run's status and times from Seqera; returns the run's row."""
+    run_id = workflow["id"]
     result = syn.tableQuery(f"SELECT * FROM {runs_id} WHERE seqera_run = '{run_id}'")
     runs = result.asDataFrame()
     if runs.empty:
         sys.exit(f"synapse_tables.py: run {run_id} is not in the runs table; record its launch first")
-    runs["status"] = status
-    if ended_on is not None:
-        runs["ended"] = pd.Timestamp(ended_on)
+    runs["status"] = workflow["status"]
+    runs["launched"] = utc_time(workflow.get("submit"))
+    runs["ended"] = utc_time(workflow.get("complete")) if workflow["status"] in ENDED else pd.NaT
     syn.store(Table(runs_id, runs, etag=result.etag))
     return runs.iloc[0]
 
 
-def record_end(syn: synapseclient.Synapse, run_id: str, status: str, ended_on) -> None:
+def record_end(syn: synapseclient.Synapse, workflow: dict) -> None:
+    run_id, status = workflow["id"], workflow["status"]
     runs_id = ensure_table(syn, "runs", RUNS_COLUMNS)
     metrics_id = ensure_table(syn, "metrics", METRICS_COLUMNS)
-    run = set_status(syn, runs_id, run_id, status, ended_on)
+    run = update_run(syn, runs_id, workflow)
     print(f"run {run_id}: {status}")
     if status != "SUCCEEDED":
         return
 
     rows = collect_metrics(run["run_name"], run["outdir"], workspace_credentials())
+    if not rows:
+        print(f"run {run_id}: no metrics found under {run['outdir']}; its recorded metrics are kept")
+        return
     old = syn.tableQuery(f"SELECT * FROM {metrics_id} WHERE seqera_run = '{run_id}'")
     if len(old.asRowSet().rows):
         syn.delete(old.asRowSet())
     records = []
     for source, sample, metric, value in rows:
         num = number(value)
+        if value is None or (num is not None and math.isnan(num)):
+            continue
         records.append({
             "seqera_run": run_id,
             "run_name": run["run_name"],
@@ -316,27 +356,39 @@ def record_end(syn: synapseclient.Synapse, run_id: str, status: str, ended_on) -
 
 
 def ended(syn: synapseclient.Synapse, args: argparse.Namespace) -> None:
-    record_end(syn, args.run_id, seqera_status(args.run_id), args.date or dt.date.today())
+    record_end(syn, seqera_workflow(args.run_id))
+
+
+def bring_up_to_date(syn: synapseclient.Synapse, runs_id: str, runs: pd.DataFrame) -> int:
+    """Records each run's current state from Seqera; returns how many have not ended."""
+    still_open = 0
+    for run_id, recorded in zip(runs["seqera_run"], runs["status"]):
+        workflow = seqera_workflow(run_id)
+        if workflow["status"] in ENDED:
+            record_end(syn, workflow)
+        else:
+            still_open += 1
+            update_run(syn, runs_id, workflow)
+            if workflow["status"] != recorded:
+                print(f"run {run_id}: {workflow['status']}")
+    return still_open
 
 
 def sync(syn: synapseclient.Synapse, args: argparse.Namespace) -> None:
     runs_id = ensure_table(syn, "runs", RUNS_COLUMNS)
     while True:
         open_runs = query(syn, f"SELECT seqera_run, status FROM {runs_id} WHERE ended IS NULL")
-        still_open = 0
-        for run_id, recorded in zip(open_runs["seqera_run"], open_runs["status"]):
-            status = seqera_status(run_id)
-            if status in ENDED:
-                record_end(syn, run_id, status, dt.date.today())
-            else:
-                still_open += 1
-                if status != recorded:
-                    set_status(syn, runs_id, run_id, status, None)
-                    print(f"run {run_id}: {status}")
+        still_open = bring_up_to_date(syn, runs_id, open_runs)
         print(f"{dt.datetime.now():%Y-%m-%d %H:%M} sync: {still_open} runs not ended", flush=True)
         if not args.wait or still_open == 0:
             return
         time.sleep(600)
+
+
+def refresh(syn: synapseclient.Synapse, args: argparse.Namespace) -> None:
+    runs_id = ensure_table(syn, "runs", RUNS_COLUMNS)
+    still_open = bring_up_to_date(syn, runs_id, query(syn, f"SELECT seqera_run, status FROM {runs_id}"))
+    print(f"refresh: {still_open} runs not ended")
 
 
 ASSAY_SECTIONS = [
@@ -357,6 +409,8 @@ def results_page(runs_id: str, metrics_id: str) -> tuple[str, list[str]]:
         queries.append(sql)
         # Spaces stay literal: the web client finds the table ID with /from\s+syn\d+/ before decoding.
         encoded = "".join(c if c.isalnum() or c == " " else quote(c, safe="") for c in sql)
+        if not re.search(r"from\s+syn\d+", encoded, re.IGNORECASE):
+            sys.exit(f"synapse_tables.py: the web client would find no table in: {encoded}")
         return "${synapsetable?query=" + encoded + "&showquery=false&tableonly=true}"
 
     md = f"""Public GEO deposits from two Complement-ARIE Technology Development Centers, run through existing pipelines on Sage's Seqera Platform (workspace `complementaire-project`, `-profile sage`). Each dataset's SRA runs are converted to FASTQ with nf-sra2fastq, then processed by the pipeline for its assay.
@@ -380,9 +434,11 @@ Read length and size of every FASTQ nf-sra2fastq published.
 {table(f"SELECT sample, source, metric, value, text_value, run_date FROM {metrics_id} WHERE run_name = '{run}' ORDER BY sample, source, metric")}
 """
     md += f"""
-### Averages across runs
+### Each run's metrics across its samples
 
-{table(f"SELECT run_name, source, metric, COUNT(value) AS n_values, AVG(value) AS mean_value, MIN(value) AS min_value, MAX(value) AS max_value FROM {metrics_id} GROUP BY run_name, source, metric ORDER BY run_name, source, metric")}
+Mean, minimum and maximum of every numeric metric over the samples that report it.
+
+{table(f"SELECT run_name, source, metric, COUNT(value) AS n_samples, AVG(value) AS mean_value, MIN(value) AS min_value, MAX(value) AS max_value FROM {metrics_id} WHERE value IS NOT NULL GROUP BY run_name, source, metric ORDER BY run_name, source, metric")}
 """
     return md, queries
 
@@ -416,18 +472,18 @@ def main() -> None:
     p = sub.add_parser("launched")
     for opt in ("--run-id", "--name", "--pipeline", "--revision", "--outdir", "--samplesheet"):
         p.add_argument(opt, required=True)
-    p.add_argument("--date", help="launch date, YYYY-MM-DD; today if omitted")
     p = sub.add_parser("ended")
     p.add_argument("--run-id", required=True)
-    p.add_argument("--date", help="end date, YYYY-MM-DD; today if omitted")
     p = sub.add_parser("sync")
     p.add_argument("--wait", action="store_true", help="repeat every ten minutes until every run has ended")
+    sub.add_parser("refresh")
     sub.add_parser("wiki")
     args = parser.parse_args()
 
     syn = synapseclient.Synapse(silent=True)
     syn.login(silent=True)
-    {"launched": launched, "ended": ended, "sync": sync, "wiki": wiki}[args.command](syn, args)
+    commands = {"launched": launched, "ended": ended, "sync": sync, "refresh": refresh, "wiki": wiki}
+    commands[args.command](syn, args)
 
 
 if __name__ == "__main__":

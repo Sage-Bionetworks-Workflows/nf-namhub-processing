@@ -94,10 +94,10 @@ The samplesheet goes up through Seqera Data Explorer, which writes with the work
 
 Runs and their QC are recorded in the Synapse project [NAMHub processing test](https://www.synapse.org/Synapse:syn78863078), in two tables that `scripts/launch.sh` writes through `scripts/synapse_tables.py`:
 
-- `runs` (syn78863194): one row per Seqera run, added at launch, with its status and end date set when it ends.
+- `runs` (syn78863194): one row per Seqera run, added at launch with the time Seqera received it, and its status and completion time set when it ends.
 - `metrics` (syn78863197): one row per run, sample and metric, loaded when a run succeeds: MultiQC's general statistics for the nf-core runs, nf-sra2fastq's FASTQ manifest, and the `temposeq` and `cell_qc` tables. `threshold`, `passes` and `lab_value` are there for the lab's and EPA's numbers.
 
-The project's Results wiki page is live queries of both tables, one section per assay; `uv run scripts/synapse_tables.py wiki` writes it. A run launched some other way is recorded with `uv run scripts/synapse_tables.py launched ...` and `... ended --run-id <run ID>`. `uv run scripts/synapse_tables.py sync` brings every run in the table that has not ended up to date with Seqera, recording each one that has ended; with `--wait` it repeats every ten minutes until every run has ended, so it can be left running in the background with `nohup`. The script needs Synapse credentials in `~/.synapseConfig` or `SYNAPSE_AUTH_TOKEN`.
+The project's Results wiki page is live queries of both tables, one section per assay; `uv run scripts/synapse_tables.py wiki` writes it. A run launched some other way is recorded with `uv run scripts/synapse_tables.py launched ...` and `... ended --run-id <run ID>`. `uv run scripts/synapse_tables.py sync` brings every run in the table that has not ended up to date with Seqera, recording each one that has ended; with `--wait` it repeats every ten minutes until every run has ended, so it can be left running in the background with `nohup`. `... refresh` does the same for every run, ended or not, so a change to how metrics are read reaches runs already recorded. The script needs Synapse credentials in `~/.synapseConfig` or `SYNAPSE_AUTH_TOKEN`.
 
 ### The runs, in order
 
