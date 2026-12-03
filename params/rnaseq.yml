@@ -12,19 +12,26 @@
 
 aligner: star_salmon
 
-# The lab's Salmon flags, verbatim from the GSE195688 data_processing field. None of the three
-# is an nf-core default, which is the whole reason this line exists: --gcBias and
-# --validateMappings change the estimates, and --numBootstraps 100 is what makes the
-# inferential replicates the lab's downstream steps could have used.
-extra_salmon_quant_args: '--gcBias --validateMappings --numBootstraps 100'
+# The lab's Salmon flags from the GSE195688 data_processing field, less --validateMappings. None
+# is an nf-core default, which is the whole reason this line exists: --gcBias changes the
+# estimates, and --numBootstraps 100 is what makes the inferential replicates the lab's
+# downstream steps could have used. --validateMappings belongs to Salmon's own mapping mode;
+# star_salmon quantifies from STAR's transcriptome BAM, where Salmon rejects it.
+extra_salmon_quant_args: '--gcBias --numBootstraps 100'
 
-# The same reference files the live ntap_add5_rnaseq entry uses, on Sage's igenomes mirror.
+# The same genome and annotation the live ntap_add5_rnaseq entry uses, on Sage's igenomes mirror.
 fasta: s3://sage-igenomes/igenomes/Homo_sapiens/NCBI/GRCh38/Sequence/WholeGenomeFasta/genome.fa
 gtf: s3://sage-igenomes/igenomes/Homo_sapiens/NCBI/GRCh38/Annotation/Genes/genes.gtf
 gene_bed: s3://sage-igenomes/igenomes/Homo_sapiens/NCBI/GRCh38/Annotation/Genes/genes.bed
-star_index: s3://sage-igenomes/igenomes/Homo_sapiens/NCBI/GRCh38/Sequence/STARIndex/
 
-# CHECK: the live entry sets gencode: true against this NCBI GTF, and this file copies that. The
-# NCBI GTF has no GENCODE gene_type attributes, so confirm with the workflows team whether the
-# flag is intended before relying on the biotype QC.
-gencode: true
+# No star_index: the mirror's STARIndex was built by STAR 2.7.4a, and the STAR 2.7.11b in rnaseq
+# 3.26.0 refuses it (exit 105, "Genome version: 20201 is INCOMPATIBLE"). The pipeline builds the index
+# from the fasta and GTF above, and save_reference publishes it under <outdir>/genome/ for reuse.
+save_reference: true
+
+# No biotype QC: the NCBI GTF has neither GENCODE's gene_type nor Ensembl's gene_biotype, so
+# featureCounts has nothing to group by (exit 255, "failed to find the gene identifier attribute"),
+# and rnaseq 3.26.0 does not skip the step on its own. gencode stays at its default, false: it is
+# for GENCODE annotations, and the live ntap_add5_rnaseq entry's gencode: true with this GTF is
+# what fails.
+skip_biotype_qc: true

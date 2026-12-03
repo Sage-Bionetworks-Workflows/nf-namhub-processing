@@ -157,7 +157,7 @@ namhub_processing_rnaseq:
     fasta: s3://sage-igenomes/igenomes/Homo_sapiens/NCBI/GRCh38/Sequence/WholeGenomeFasta/genome.fa
     gtf: s3://sage-igenomes/igenomes/Homo_sapiens/NCBI/GRCh38/Annotation/Genes/genes.gtf
     gene_bed: s3://sage-igenomes/igenomes/Homo_sapiens/NCBI/GRCh38/Annotation/Genes/genes.bed
-    star_index: s3://sage-igenomes/igenomes/Homo_sapiens/NCBI/GRCh38/Sequence/STARIndex/
+    save_reference: true                               # no star_index: see params/rnaseq.yml
 
 namhub_processing_atacseq:
   synapse_conn_id: SYNAPSE_ORCA_SERVICE_ACCOUNT_CONN
