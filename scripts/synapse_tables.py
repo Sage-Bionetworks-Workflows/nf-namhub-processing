@@ -7,6 +7,7 @@
     uv run scripts/synapse_tables.py launched --run-id ID --name RUN --pipeline URL --revision REV
                                               --outdir S3_URI --samplesheet CSV
     uv run scripts/synapse_tables.py ended --run-id ID
+    uv run scripts/synapse_tables.py sync [--wait]
     uv run scripts/synapse_tables.py wiki
 
 Both tables live in the project PROJECT and are created on first use.
@@ -21,6 +22,10 @@ run that succeeded, loads its metrics.
   - temposeq and cell_qc: their *_mqc.tsv tables.
 A run's metrics are replaced whenever they are loaded, so `ended` can be run again.
 
+`sync` brings every run in the table that has not ended up to date with Seqera: its current status,
+and for a run that has ended, what `ended` records. With --wait it repeats every ten minutes until
+every run in the table has ended.
+
 `wiki` writes the project's Results wiki page: live queries of both tables, one section per assay.
 
 Reads the bucket through Seqera Data Explorer with tw, so it needs the same TOWER_* environment as
@@ -34,6 +39,7 @@ import json
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from urllib.parse import quote
 
@@ -255,32 +261,43 @@ def launched(syn: synapseclient.Synapse, args: argparse.Namespace) -> None:
     print(f"recorded run {args.run_id} ({args.name}) in the runs table")
 
 
-def ended(syn: synapseclient.Synapse, args: argparse.Namespace) -> None:
-    runs_id = ensure_table(syn, "runs", RUNS_COLUMNS)
-    metrics_id = ensure_table(syn, "metrics", METRICS_COLUMNS)
-    status = json.loads(tw("-o", "json", "runs", "view", "-i", args.run_id))["general"]["status"]
+ENDED = {"SUCCEEDED", "FAILED", "CANCELLED", "UNKNOWN"}
 
-    result = syn.tableQuery(f"SELECT * FROM {runs_id} WHERE seqera_run = '{args.run_id}'")
+
+def seqera_status(run_id: str) -> str:
+    return json.loads(tw("-o", "json", "runs", "view", "-i", run_id))["general"]["status"]
+
+
+def set_status(syn: synapseclient.Synapse, runs_id: str, run_id: str, status: str, ended_on) -> pd.Series:
+    """Sets a run's status, and its end date if ended_on is given; returns the run's row."""
+    result = syn.tableQuery(f"SELECT * FROM {runs_id} WHERE seqera_run = '{run_id}'")
     runs = result.asDataFrame()
     if runs.empty:
-        sys.exit(f"synapse_tables.py: run {args.run_id} is not in the runs table; record its launch first")
+        sys.exit(f"synapse_tables.py: run {run_id} is not in the runs table; record its launch first")
     runs["status"] = status
-    runs["ended"] = pd.Timestamp(args.date or dt.date.today())
+    if ended_on is not None:
+        runs["ended"] = pd.Timestamp(ended_on)
     syn.store(Table(runs_id, runs, etag=result.etag))
-    print(f"run {args.run_id}: {status}")
+    return runs.iloc[0]
+
+
+def record_end(syn: synapseclient.Synapse, run_id: str, status: str, ended_on) -> None:
+    runs_id = ensure_table(syn, "runs", RUNS_COLUMNS)
+    metrics_id = ensure_table(syn, "metrics", METRICS_COLUMNS)
+    run = set_status(syn, runs_id, run_id, status, ended_on)
+    print(f"run {run_id}: {status}")
     if status != "SUCCEEDED":
         return
 
-    run = runs.iloc[0]
     rows = collect_metrics(run["run_name"], run["outdir"], workspace_credentials())
-    old = syn.tableQuery(f"SELECT * FROM {metrics_id} WHERE seqera_run = '{args.run_id}'")
+    old = syn.tableQuery(f"SELECT * FROM {metrics_id} WHERE seqera_run = '{run_id}'")
     if len(old.asRowSet().rows):
         syn.delete(old.asRowSet())
     records = []
     for source, sample, metric, value in rows:
         num = number(value)
         records.append({
-            "seqera_run": args.run_id,
+            "seqera_run": run_id,
             "run_name": run["run_name"],
             "dataset": run["dataset"],
             "sample": str(sample),
@@ -295,7 +312,31 @@ def ended(syn: synapseclient.Synapse, args: argparse.Namespace) -> None:
         })
     if records:
         syn.store(Table(metrics_id, pd.DataFrame(records)))
-    print(f"run {args.run_id}: {len(records)} metrics loaded")
+    print(f"run {run_id}: {len(records)} metrics loaded")
+
+
+def ended(syn: synapseclient.Synapse, args: argparse.Namespace) -> None:
+    record_end(syn, args.run_id, seqera_status(args.run_id), args.date or dt.date.today())
+
+
+def sync(syn: synapseclient.Synapse, args: argparse.Namespace) -> None:
+    runs_id = ensure_table(syn, "runs", RUNS_COLUMNS)
+    while True:
+        open_runs = query(syn, f"SELECT seqera_run, status FROM {runs_id} WHERE ended IS NULL")
+        still_open = 0
+        for run_id, recorded in zip(open_runs["seqera_run"], open_runs["status"]):
+            status = seqera_status(run_id)
+            if status in ENDED:
+                record_end(syn, run_id, status, dt.date.today())
+            else:
+                still_open += 1
+                if status != recorded:
+                    set_status(syn, runs_id, run_id, status, None)
+                    print(f"run {run_id}: {status}")
+        print(f"{dt.datetime.now():%Y-%m-%d %H:%M} sync: {still_open} runs not ended", flush=True)
+        if not args.wait or still_open == 0:
+            return
+        time.sleep(600)
 
 
 ASSAY_SECTIONS = [
@@ -377,12 +418,14 @@ def main() -> None:
     p = sub.add_parser("ended")
     p.add_argument("--run-id", required=True)
     p.add_argument("--date", help="end date, YYYY-MM-DD; today if omitted")
+    p = sub.add_parser("sync")
+    p.add_argument("--wait", action="store_true", help="repeat every ten minutes until every run has ended")
     sub.add_parser("wiki")
     args = parser.parse_args()
 
     syn = synapseclient.Synapse(silent=True)
     syn.login(silent=True)
-    {"launched": launched, "ended": ended, "wiki": wiki}[args.command](syn, args)
+    {"launched": launched, "ended": ended, "sync": sync, "wiki": wiki}[args.command](syn, args)
 
 
 if __name__ == "__main__":
