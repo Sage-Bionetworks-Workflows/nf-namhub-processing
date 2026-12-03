@@ -29,7 +29,9 @@ gene_bed: s3://sage-igenomes/igenomes/Homo_sapiens/NCBI/GRCh38/Annotation/Genes/
 # from the fasta and GTF above, and save_reference publishes it under <outdir>/genome/ for reuse.
 save_reference: true
 
-# CHECK: the live entry sets gencode: true against this NCBI GTF, and this file copies that. The
-# NCBI GTF has no GENCODE gene_type attributes, so confirm with the workflows team whether the
-# flag is intended before relying on the biotype QC.
-gencode: true
+# No biotype QC: the NCBI GTF has neither GENCODE's gene_type nor Ensembl's gene_biotype, so
+# featureCounts has nothing to group by (exit 255, "failed to find the gene identifier attribute"),
+# and rnaseq 3.26.0 does not skip the step on its own. gencode stays at its default, false: it is
+# for GENCODE annotations, and the live ntap_add5_rnaseq entry's gencode: true with this GTF is
+# what fails.
+skip_biotype_qc: true
