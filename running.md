@@ -1,23 +1,7 @@
 # Running it
 
-How each run is configured and launched. [README.md](README.md) says what the project is;
+How each run is configured and launched. [README.md](README.md) says what the project is and lists the runs;
 [plan.md](plan.md) is the spec behind it.
-
-## The runs
-
-Everything runs in the `complementaire-project` workspace on [Sage's Seqera Platform](https://tower.sagebionetworks.org), under `-profile sage`.
-
-| Run | Pipeline and revision | Params | Samplesheet | Inputs from | DAG-factory entry |
-|---|---|---|---|---|---|
-| SRA conversion | `nf-sra2fastq` v0.2.0 | none | `samplesheets/sra2fastq_<accession>.csv` | NCBI's `sra-pub-run-odp`, read in place | `namhub_processing_sra2fastq_<accession>` |
-| Bulk RNA-seq | `nf-core/rnaseq` 3.26.0 | `params/rnaseq.yml` | `samplesheets/rnaseq.csv` | the converted FASTQs | `namhub_processing_rnaseq` |
-| Bulk ATAC-seq | `nf-core/atacseq` 2.1.2, plus `conf/macs2_nolambda.config` | `params/atacseq.yml` | `samplesheets/atacseq.csv` | the converted FASTQs | `namhub_processing_atacseq` |
-| scRNA-seq | `nf-core/scrnaseq` 4.2.0, `--aligner cellranger` | `params/scrnaseq.yml` | `samplesheets/scrnaseq.csv` | the converted FASTQs | `namhub_processing_scrnaseq` |
-| 10x Multiome | `nf-core/scrnaseq` 4.2.0, `--aligner cellrangerarc` | `params/scrnaseq_arc.yml` | `samplesheets/scrnaseq_arc.csv` | the converted FASTQs | `namhub_processing_multiome` |
-| TempO-Seq | this repository, `entry: temposeq` | `params/temposeq.yml` | `samplesheets/temposeq.csv` | the converted FASTQs | `namhub_processing_temposeq` |
-| Per-cell QC | this repository, `entry: cell_qc` | `params/cell_qc.yml` | `samplesheets/cell_qc.csv` | the scRNA-seq and Multiome outputs on the workspace bucket | none |
-| Cross-assay report | this repository, `entry: report` | `params/report.yml` | `samplesheets/report.csv` | every run's outputs on the workspace bucket | none |
-| Doublet annotation, optional | `nf-core/scdownstream` at `9b46a2b66047781886d7b2f33dba63f586054872` | `params/scdownstream.yml` | `samplesheets/scdownstream.csv` | the scRNA-seq output on the workspace bucket | none |
 
 The params files hold the science params only. `input` and `outdir` are supplied at launch, by hand or by the DAG factory. The DAG-factory entries in `orca-recipes/namhub_processing_configs.yaml` carry the same science params; when one changes, change the other. `cell_qc`, `report` and `scdownstream` address earlier runs' outputs directly rather than through a samplesheet in Synapse, so they are launched by hand and have no entry.
 
